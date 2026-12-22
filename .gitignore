@@ -20,3 +20,5 @@ preview/
 .env.*
 *.pem
 *.key
+
+installer/dist/

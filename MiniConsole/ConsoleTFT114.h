@@ -97,6 +97,21 @@ public:
     if (frame_) panel_.drawRGBBitmap(0, 0, frame_, PHYSICAL_W, PHYSICAL_H);
 #endif
   }
+  void presentEmulator(uint16_t *source, int width, bool clearPillars) {
+    if (!frame_) return;
+    const int left = (PHYSICAL_W - width) / 2;
+    if (clearPillars) memset(frame_, 0, PHYSICAL_W * PHYSICAL_H * sizeof(*frame_));
+    for (int y = 0; y < PHYSICAL_H; ++y) {
+      memcpy(frame_ + y * PHYSICAL_W + left, source + y * width, width * sizeof(*frame_));
+    }
+#ifndef MINICONSOLE_HOST_TEST
+    if (clearPillars) panel_.fillScreen(0);
+    panel_.startWrite();
+    panel_.setAddrWindow(left, 0, width, PHYSICAL_H);
+    panel_.writePixels(source, width * PHYSICAL_H);
+    panel_.endWrite();
+#endif
+  }
   void display() { compose(); presentPhysical(); }
   void composeDoom(const uint16_t *source, bool flip) {
     if (!frame_) return;

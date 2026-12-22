@@ -38,6 +38,7 @@ int main(int argc, char **argv) {
     dump(GAME_NAMES[i]);
     press(A, 1000);
     if(i==PARTNERS){assert(screen==PARTNERS_ROOM&&partnersChoosing);dump("partners_lobby");press(B,1050);assert(screen==HOME);continue;}
+    if(i==CROWN){assert(screen==CROWN_ROOM&&crownChoosing);dump("crown_lobby");press(B,1050);assert(screen==HOME);continue;}
     assert(screen == (i == BLOCKS ? BLOCKS_READY : NEW_READY));
     dump(i == BLOCKS ? "blocks_ready" : i == SNAKE ? "snake_ready" : i == BREAKOUT ? "breakout_ready" : i == INVADERS ? "invaders_ready" : i == DOOM ? "doom_ready" : "sokoban_ready");
     press(i == BLOCKS ? LEFT : A, 1100);

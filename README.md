@@ -1,5 +1,7 @@
 # MiniConsole
 
+[Open the web installer](https://albash0.github.io/MiniConsole/) or read the [preset and publishing guide](installer/README.md).
+
 **A pocket game console built across embedded software, custom electronics, and physical design.**
 
 [![Host tests](https://github.com/albash0/MiniConsole/actions/workflows/host-tests.yml/badge.svg)](https://github.com/albash0/MiniConsole/actions/workflows/host-tests.yml)

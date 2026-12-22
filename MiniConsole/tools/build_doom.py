@@ -1,30 +1,40 @@
 """Build the OLED or TFT launcher; optionally upload firmware and Doom assets."""
-import argparse, hashlib, os, shutil, subprocess, sys, tempfile, urllib.request
+import argparse, hashlib, os, re, shutil, subprocess, sys, tempfile, urllib.request
 from pathlib import Path
 
 workspace = Path(__file__).resolve().parents[2]
 sketch = workspace / "MiniConsole"
+factory_capacity = 0x14A000  # Factory app size in partitions.csv.
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--port", help="USB serial port; omit to build only")
 parser.add_argument("--assets", action="store_true", help="install Doom WHD data, required on first installation")
-parser.add_argument("--bench", action="store_true", help="enable USB input injection on launcher screens for testing")
+bench = parser.add_mutually_exclusive_group()
+bench.add_argument("--bench", action="store_true", help="enable the arcade and ROM USB diagnostics")
+bench.add_argument("--crown-bench", action="store_true", help="enable the Pocket Crown USB diagnostics")
 parser.add_argument("--door-debug", action="store_true", help="trace Doom Use input and door line traversal over USB")
 parser.add_argument("--display", choices=("oled", "tft"), default="oled", help="display hardware profile")
+parser.add_argument("--without-doom", action="store_true", help="omit Doom from the application")
+parser.add_argument("--without-game-boy", action="store_true", help="omit the TFT Game Boy emulator")
+parser.add_argument("--name", help="default console name, up to 10 letters, digits, spaces, dashes or underscores")
+local_asset = workspace / "DiablitoS3OLED/build-artifacts/doom1.whd"
+parser.add_argument("--asset-file", type=Path, default=local_asset if local_asset.is_file() else workspace / "assets/doom1.whd")
+parser.add_argument("--fetch-assets", action="store_true", help="download and verify the upstream Doom shareware data")
 parser.add_argument("--build-dir", type=Path)
-parser.add_argument("--asset-file", type=Path, default=workspace / "assets/doom1.whd", help="compressed shareware IWHD file")
-parser.add_argument("--fetch-assets", action="store_true", help="download the pinned upstream shareware IWHD, verifying SHA-256")
 args = parser.parse_args()
 if args.build_dir is None:
     args.build_dir = Path(tempfile.gettempdir()) / ("miniconsole-tft114-build" if args.display == "tft" else "miniconsole-doom-build")
 if args.assets and not args.port:
     parser.error("--assets requires --port")
-cli = os.environ.get("ARDUINO_CLI") or shutil.which("arduino-cli")
+if args.without_doom and (args.assets or args.door_debug):
+    parser.error("Doom assets and diagnostics require Doom")
+if args.name is not None and (not re.fullmatch(r"[A-Za-z0-9 _-]{1,10}", args.name) or args.name != args.name.strip()):
+    parser.error("--name must be 1–10 letters, digits, spaces, dashes or underscores, with no outer spaces")
+mac_cli = Path("/Applications/Arduino IDE.app/Contents/Resources/app/lib/backend/resources/arduino-cli")
+cli = os.environ.get("ARDUINO_CLI") or shutil.which("arduino-cli") or (str(mac_cli) if mac_cli.is_file() else None)
 if not cli:
-    mac_cli = Path("/Applications/Arduino IDE.app/Contents/Resources/app/lib/backend/resources/arduino-cli")
-    if mac_cli.is_file(): cli = str(mac_cli)
-if not cli:
-    parser.error("Install arduino-cli or set ARDUINO_CLI to its executable")
-esptool = [os.environ["ESPTOOL"]] if os.environ.get("ESPTOOL") else [sys.executable, "-m", "esptool"]
+    parser.error("Install arduino-cli or set ARDUINO_CLI")
+mac_esptool = Path.home() / "Library/Arduino15/packages/esp32/tools/esptool_py/5.2.0/esptool"
+esptool = [os.environ["ESPTOOL"]] if "ESPTOOL" in os.environ else [str(mac_esptool)] if mac_esptool.is_file() else [sys.executable, "-m", "esptool"]
 fqbn = "esp32:esp32:esp32s3:USBMode=hwcdc,CDCOnBoot=cdc,FlashSize=4M,FlashMode=dio,PSRAM=enabled"
 asset = args.asset_file
 asset_sha = "1b3d0335b283e6132679291bf8ba026a16ef5442c3b97c00657a84e69d8100b4"
@@ -36,20 +46,32 @@ if args.fetch_assets:
         raise SystemExit("Downloaded Doom asset failed integrity verification")
     asset.parent.mkdir(parents=True, exist_ok=True)
     asset.write_bytes(data)
-if args.assets:
-    if not asset.is_file():
-        parser.error("Doom asset missing; use --fetch-assets or --asset-file PATH")
-    data = asset.read_bytes()
-    if len(data) != 2073676 or data[:4] != b"IWHD" or hashlib.sha256(data).hexdigest() != asset_sha:
-        raise SystemExit("Incorrect Doom asset file; expected upstream 2,073,676-byte IWHD")
-cflags = "-fms-extensions -Wno-error -w" + (" -DMINICONSOLE_TFT114=1" if args.display == "tft" else "")
+if args.assets and (not asset.is_file() or hashlib.sha256(asset.read_bytes()).hexdigest() != asset_sha):
+    parser.error("Doom data is missing or invalid. Use --fetch-assets or --asset-file PATH")
+# Doom embeds source locations in its diagnostics. Keep those paths relative so
+# the image size does not depend on where the repository was checked out.
+cflags = f'-fms-extensions -Wno-error -w "-fmacro-prefix-map={workspace}=."'
+if args.display == "tft": cflags += " -DMINICONSOLE_TFT114=1"
 if args.door_debug: cflags += " -DMINICONSOLE_DOOR_DIAGNOSTICS=1"
-cppflags = cflags + " -Wno-narrowing -Wno-register" + (" -DMINICONSOLE_USB_BENCH=1" if args.bench else "")
+if args.without_doom: cflags += " -DMINICONSOLE_NO_DOOM=1"
+# Keep the dedicated radio diagnostics within the application partition.
+if args.without_game_boy or args.crown_bench: cflags += " -DMINICONSOLE_NO_GAME_BOY=1"
+cppflags = cflags + " -Wno-narrowing -Wno-register"
+if args.bench or args.crown_bench:
+    cppflags += " -DMINICONSOLE_USB_BENCH=1"
+if args.crown_bench:
+    cppflags += " -DMINICONSOLE_CROWN_BENCH=1"
+if args.name is not None:
+    cppflags += " -DMINICONSOLE_NAME_BYTES=" + ",".join(str(code) for code in args.name.encode("ascii") + b"\0")
 subprocess.run([cli, "compile", "--fqbn", fqbn, "--libraries", str(workspace / "libraries"), "--build-property", "compiler.c.extra_flags=" + cflags,
                 "--build-property", "compiler.cpp.extra_flags=" + cppflags,
+                "--build-property", f"upload.maximum_size={factory_capacity}",
                 "--build-path", str(args.build_dir), str(sketch)], check=True, cwd=workspace)
 binary = args.build_dir / "MiniConsole.ino.bin"
-print("Application SHA-256:", hashlib.sha256(binary.read_bytes()).hexdigest(), flush=True)
+image = binary.read_bytes()
+if len(image) > factory_capacity:
+    raise SystemExit(f"Application image is {len(image)} bytes, exceeding the {factory_capacity}-byte factory partition")
+print("Application SHA-256:", hashlib.sha256(image).hexdigest(), flush=True)
 if args.port:
     subprocess.run([cli, "upload", "--fqbn", fqbn, "--port", args.port,
                     "--input-dir", str(args.build_dir), str(sketch)], check=True, cwd=workspace)

@@ -1,0 +1,64 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { test } from "node:test";
+import { bundleFor, cleanPreset, encodePresets, readPresets } from "./presets.mjs";
+import { bytesToHex, personalizeImage, PRESET_MARKER, sha256 } from "./image.mjs";
+import { planFlash } from "./flash.mjs";
+
+const dist = new URL("./dist/", import.meta.url);
+const catalog = JSON.parse(await readFile(new URL("firmware/catalog.json", dist), "utf8"));
+const table = await readFile(new URL(catalog.partitions.path, dist));
+const oldTable = new Uint8Array(4096).fill(0xff);
+oldTable.set(table);
+const bootChoice = (display) => ({title:"My console", display, games:["doom", "crown"], name:"Neo-4",
+  sound:"off", music:"on", theme:"Rose"});
+
+test("preset editing data round-trips and selects the right hardware build", async () => {
+  const data = JSON.parse(await readFile(new URL("presets.json", dist), "utf8"));
+  const presets = readPresets(data);
+  assert.deepEqual(readPresets(JSON.parse(encodePresets(presets))), presets);
+  assert.equal(bundleFor("tft", ["doom", "game-boy"]), "tft-full");
+  assert.equal(bundleFor("oled", ["doom", "game-boy"]), "oled-full");
+  assert.equal(bundleFor("tft", ["snake", "crown"]), "tft-arcade");
+  assert.equal(bundleFor("tft", ["game-boy", "snake"]), "tft-gameboy");
+  assert.equal(bundleFor("tft", ["doom", "snake"]), "tft-doom");
+  assert.throws(() => cleanPreset({title:"Bad", games:["none"]}));
+  const duplicate = {title:"Duplicate", games:["snake"]};
+  assert.throws(() => readPresets({version:1, presets:[duplicate, duplicate]}), /different title/);
+});
+
+for (const [key, bundle] of Object.entries(catalog.bundles)) {
+  test(key + " firmware digest and customization", async () => {
+    const original = new Uint8Array(await readFile(new URL(bundle.app.path, dist)));
+    const name = "Neo-4";
+    assert.equal(original.length, bundle.app.bytes);
+    assert.ok(original.length <= catalog.appCapacity);
+    assert.equal(bytesToHex(await sha256(original)), bundle.app.sha256);
+    const image = await personalizeImage(original, bootChoice(bundle.display), 0x12345678);
+    assert.equal(image.length, original.length);
+    const at = Buffer.from(image).indexOf(PRESET_MARKER) + PRESET_MARKER.length;
+    const record = new DataView(image.buffer, at, 20);
+    assert.equal(record.getUint32(0, true), 0x12345678);
+    assert.equal(record.getUint16(4, true), (1 << 5) | (1 << 9));
+    assert.equal(record.getUint8(6), bundle.display === "tft" ? 111 : 107);
+    assert.equal(new TextDecoder().decode(image.subarray(at + 8, at + 13)), name);
+    assert.deepEqual(await sha256(image.subarray(0, -32)), image.subarray(-32));
+    assert.notDeepEqual(original, image);
+    await assert.rejects(() => personalizeImage(image, bootChoice(bundle.display)));
+  });
+}
+
+test("updates use compatible layout and leave other partitions alone", async () => {
+  const bundle = catalog.bundles["tft-full"];
+  const load = (ref) => readFile(new URL(ref.path, dist)).then((bytes) => new Uint8Array(bytes));
+  const loader = { readFlash: async () => oldTable, flashMd5sum: async () => catalog.doomAsset.md5 };
+  const update = await planFlash(loader, catalog, bundle, bootChoice("tft"), "update", assert.fail, load);
+  assert.deepEqual(update.map(({address}) => address), [0x10000]);
+  loader.readFlash = async () => new Uint8Array(4096).fill(0xff);
+  await assert.rejects(() => planFlash(loader, catalog, bundle, bootChoice("tft"), "update", assert.fail, load), /blank/);
+  const arcade = catalog.bundles["tft-arcade"];
+  const fresh = await planFlash(loader, catalog, arcade, {...bootChoice("tft"), games:["crown"]}, "install", assert.fail, load);
+  assert.deepEqual(fresh.map(({address}) => address), [0, 0x8000, 0xe000, 0x10000]);
+  loader.readFlash = async () => new Uint8Array(4096);
+  assert.equal(await planFlash(loader, catalog, arcade, bootChoice("tft"), "install", () => false, load), null);
+});

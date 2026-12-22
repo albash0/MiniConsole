@@ -1,0 +1,45 @@
+name: Publish MiniConsole installer
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: arduino/setup-arduino-cli@v2
+        with:
+          version: "1.x"
+      - name: Install the ESP32 core and display drivers
+        run: |
+          index=https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli core update-index --additional-urls "$index"
+          arduino-cli core install esp32:esp32@3.3.8 --additional-urls "$index"
+          arduino-cli lib install "Adafruit SSD1306@2.5.17" "Adafruit ST7735 and ST7789 Library@1.11.0"
+      - name: Build and check the installer
+        run: |
+          python3 tools/build_installer.py
+          node --test installer/tests.mjs
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: installer/dist
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publish the installer
+        id: deployment
+        uses: actions/deploy-pages@v4

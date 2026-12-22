@@ -10,6 +10,11 @@ Credits include id Software, Simon Howard and contributors, Graham Sanderson, DI
 
 The optional `doom1.whd` is compressed Doom shareware game data, **not GPL source**. Its pinned upstream SHA-256 is `1b3d0335b283e6132679291bf8ba026a16ef5442c3b97c00657a84e69d8100b4` (2,073,676 bytes). It is downloaded separately, excluded from Git, and retains id Software's shareware terms. Do not add commercial WADs or assume source-code licensing applies to game assets.
 
+## Game Boy emulation
+
+The TFT emulator uses the MIT-licensed Walnut-CGB core. Its notice is included in
+[Walnut-LICENSE.txt](MiniConsole/src/emulation/Walnut-LICENSE.txt).
+
 ## Adafruit libraries
 
 `libraries/Adafruit_GFX_Library` retains Adafruit's BSD notice in `license.txt` and font/source notices. `libraries/Adafruit_BusIO` retains its MIT license in `LICENSE`. Their source and license files are bundled for repeatable host builds. Display-specific drivers are installed separately through Arduino Library Manager.

@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "presets": [
+    { "title": "Full library", "games": ["snake", "tetris", "breakout", "invaders", "sokoban", "doom", "motorways", "partners", "game-boy", "crown"] },
+    { "title": "Arcade + multiplayer", "games": ["snake", "tetris", "breakout", "invaders", "sokoban", "motorways", "partners", "crown"] },
+    { "title": "Game Boy focus", "display": "tft", "games": ["game-boy", "tetris", "crown"] }
+  ]
+}

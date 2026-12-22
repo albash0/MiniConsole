@@ -1,0 +1,63 @@
+# MiniConsole web installer
+
+Build and flash TFT and OLED presets from a desktop browser. The installer
+chooses a prebuilt image matching your game selection. Doom and Game Boy are
+compiled out when their boxes are unchecked. Other game boxes control which
+games the console shows. Game Boy is available for TFT.
+
+## Change your presets
+
+1. Open the installer and select your display.
+2. Choose a starting preset or check the games you want. Set a console name,
+   theme, sound effects or music as desired.
+3. Choose **Save as preset** and give it a title.
+4. To edit it, select its card, make your changes, and save using the same title.
+   To make another copy, use a different title.
+5. Use **Manage presets** to export JSON, import it on another computer, or
+   remove a local preset.
+
+Preset changes only apply to a device when its customized firmware is installed.
+Choose **Keep current** for settings you want the console to keep. The console
+applies programmed settings once and keeps later edits made on the device.
+Keep an exported JSON copy if you want to move presets between browsers.
+
+To change the starter cards for everyone, create and export presets in the
+installer, then replace [presets.json](presets.json) with that JSON and run the
+publish workflow. Keep any starter entries you still want in the replacement
+file. You can also edit the titles, game IDs and optional `display`, `name`,
+`theme`, `sound` and `music` fields directly. Sound and music take `keep`, `on`,
+or `off`.
+
+## Flash a console
+
+Open the installer in desktop Chrome or Edge, plug the ESP32-S3 in with a USB
+data cable, choose the correct TFT or OLED profile, and press **Connect & flash**.
+Use **Update console** for MiniConsole’s current partition layout. Updates write
+the application and, if selected and missing, the verified Doom shareware data.
+Use **First-time install** for a blank board. The installer asks before
+replacing a different layout. Confirm on the console that the new menu appears
+after it restarts. If it stays in download mode after a verified write, tap RESET.
+
+The Doom data comes from the pinned upstream URL at install time and is checked
+against its known SHA-256. Downloaded app images are application-only images
+for the MiniConsole layout. The site uses Espressif’s esptool-js v0.7.1 over Web
+Serial.
+
+## Preview or publish
+
+Install the firmware prerequisites listed in [BUILD.md](../docs/BUILD.md), then
+run these commands from the repository root.
+
+```sh
+python3 tools/build_installer.py
+python3 -m http.server 8765 --bind 127.0.0.1 --directory installer/dist
+```
+
+Open http://127.0.0.1:8765 in your browser. For UI changes, regenerate the static
+site from already-built firmware with `python3 tools/build_installer.py --from-builds`.
+
+For GitHub hosting, push the installer sources to your repository, choose
+**GitHub Actions** under **Settings → Pages → Source**, and run
+**Publish MiniConsole installer** from Actions. That workflow generates the site
+and six prebuilt application images. It includes the bootloader and compatible
+partition table so the first-install and update paths can be checked separately.

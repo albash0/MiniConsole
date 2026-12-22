@@ -35,8 +35,13 @@ void heading(const char *title) {
   text(9,20,title,ACCENT,&FreeSansBold9pt7b);c().drawFastHLine(9,26,c().width()-18,BORDER);
 }
 uint16_t gameColor(int id) {
-  static constexpr uint16_t colors[]={0x5F26,0xBAFF,0xFD45,0x67E9,0xFFE5,0xF9C6,0x3EFF,0xFFE5,0x6B7F,0xFD45,0xFAAC};
-  return colors[id];
+  static constexpr uint16_t colors[]={0x5F26,0xBAFF,0xFD45,0x67E9,0xFFE5,0xF9C6,0x3EFF,0xFFE5,
+#ifdef MINICONSOLE_GAME_BOY
+    0xA714,
+#endif
+    0xFE28,
+    0x6B7F,0xFD45,0xFAAC};
+  return colors[id + (!CROWN_IN_MENU && id >= CROWN)];
 }
 void icon(int id,int x,int y) {
   uint16_t color=gameColor(id);
@@ -66,6 +71,19 @@ void icon(int id,int x,int y) {
   } else if(id==PARTNERS) {
     c().fillRoundRect(x+2,y+17,20,23,4,0xFAAC);c().fillRoundRect(x+25,y+1,20,23,4,0x4E7F);
     c().fillCircle(x+8,y+24,2,BG);c().fillCircle(x+16,y+24,2,BG);c().fillCircle(x+31,y+8,2,BG);c().fillCircle(x+39,y+8,2,BG);
+#ifdef MINICONSOLE_GAME_BOY
+  } else if (id == GAME_BOY) {
+    c().fillRoundRect(x+5,y,34,42,5,color);
+    c().fillRoundRect(x+10,y+4,24,17,2,BG);
+    c().fillRect(x+14,y+7,16,11,PANEL);
+    c().fillRect(x+15,y+25,4,12,BG);c().fillRect(x+11,y+29,12,4,BG);
+    c().fillCircle(x+29,y+33,2,BG);c().fillCircle(x+34,y+28,2,BG);
+#endif
+  } else if(CROWN_IN_MENU&&id==CROWN) {
+    c().fillTriangle(x+2,y+7,x+16,y+21,x+16,y+33,color);
+    c().fillTriangle(x+42,y+7,x+28,y+21,x+28,y+33,color);
+    c().fillTriangle(x+8,y+33,x+22,y+3,x+36,y+33,color);
+    c().fillRoundRect(x+8,y+35,28,4,2,color);
   } else if(id==GAME_COUNT+REACTION) {
     c().fillTriangle(x+27,y,x+10,y+23,x+24,y+23,color);c().fillTriangle(x+17,y+39,x+35,y+16,x+22,y+16,color);
     c().drawCircle(x+6,y+34,7,TEXT);c().drawCircle(x+39,y+34,7,TEXT);small(x+4,y+31,"A",TEXT);small(x+37,y+31,"B",TEXT);
@@ -81,7 +99,7 @@ void icon(int id,int x,int y) {
 void library(bool party) {
   int id=party?GAME_COUNT+partyItem:menuItem;
   heading(party?"GOING OUT":"POCKET ARCADE");
-  char line[32];int page=party?partyItem+2:menuItem+1+(goingOut?PARTY_COUNT+1:0);
+  char line[32];int page=party?partyItem+2:visibleGameRank(menuItem)+1+(goingOut?PARTY_COUNT+1:0);
   snprintf(line,sizeof(line),"%d/%u",page,libraryPages());small(230-int(strlen(line))*6,10,line);
   c().fillRoundRect(8,34,224,70,10,PANEL);c().drawRoundRect(8,34,224,70,10,BORDER);
   icon(id,22,47);
@@ -94,11 +112,18 @@ void library(bool party) {
   if(party)snprintf(line,sizeof(line),"LEFT / RIGHT TO BROWSE");
   else if(menuItem==DOOM)snprintf(line,sizeof(line),"9 SHAREWARE MAPS");
   else if(menuItem==PARTNERS)snprintf(line,sizeof(line),"TWO CONSOLES / 10 ROOMS");
+  else if(menuItem==CROWN)snprintf(line,sizeof(line),"FIVE CONSOLES / ESP-NOW");
+#ifdef MINICONSOLE_GAME_BOY
+  else if(menuItem==GAME_BOY)snprintf(line,sizeof(line),"WI-FI ROM UPLOAD");
+#endif
   else if(menuItem==SOKOBAN)snprintf(line,sizeof(line),"%u / 10 COMPLETE",sokoSolved);
   else snprintf(line,sizeof(line),"BEST %lu",(unsigned long)(menuItem==SNAKE?best:menuItem==BLOCKS?blocksBest:menuItem==BREAKOUT?breakoutBest:menuItem==MOTORWAYS?motorBest:invadersBest));
   small(85,(!party&&(menuItem==MOTORWAYS||menuItem==PARTNERS))?95:91,line);
   int total=libraryPages(),start=(240-(total-1)*13)/2;
   for(int i=0;i<total;++i)c().fillCircle(start+i*13,112,i==page-1?3:1,i==page-1?ACCENT:BORDER);
+#ifdef MINICONSOLE_GAME_BOY
+  if (!party && menuItem == GAME_BOY) { footer("A: OPEN       B: SYSTEM"); return; }
+#endif
   footer(saved?"A: CONTINUE     B: SYSTEM":"A: PLAY       B: SYSTEM");
 }
 void row(int y,const char *label,const char *value,bool selected) {
@@ -123,6 +148,7 @@ void settings() {
     if(i==0){label="Speed";value=SPEED_NAMES[speed];}
     else if(i==1){label="Walls";value=wrapEdges?"Wrap":"Solid";}
     else if(i==2){label="Flip screen";value=flipped?"On":"Off";}
+    else if(i==consoleNameSettingItem()){label="Console name";value=consoleName;}
     else if(i==gameThemeSettingItem()){label="Match system theme";value=matchGameTheme?"On":"Off";}
     else if(i==musicSettingItem()){label="Music";value=musicEnabled?"On":"Off";}
     else if(i==muteSettingItem()){label="Mute";value=soundMuted?"On":"Off";}
@@ -132,7 +158,8 @@ void settings() {
   }
   if(settingsTop)c().fillTriangle(235,32,232,36,238,36,ACCENT);
   if(settingsTop+4<count)c().fillTriangle(235,115,232,111,238,111,ACCENT);
-  footer(settingItem==(goingOut?4:3)?"A: APPEARANCE    B: BACK":"LEFT / RIGHT: CHANGE   B: BACK");
+  footer(settingItem==consoleNameSettingItem()?"A: RENAME     B: BACK":
+         settingItem==(goingOut?4:3)?"A: APPEARANCE    B: BACK":"LEFT / RIGHT: CHANGE   B: BACK");
 }
 
 // The editor uses a fixed, readable palette. Only its preview card uses the
@@ -184,6 +211,10 @@ void controls() {
   else if(controlsPage==DOOM){lines[0]="Up/Down: walk; L/R: turn";lines[1]="A: fire / confirm; B: use";lines[2]="Hold B, then L/R: weapon";lines[3]="Hold A+B: pause / home";}
   else if(controlsPage==MOTORWAYS){lines[0]="A: begin / confirm road";lines[1]="D-pad: move cursor / draw";lines[2]="B: tools; hold B: pause";lines[3]="Match homes to destinations";}
   else if(controlsPage==PARTNERS){lines[0]="L/R: walk    A: jump";lines[1]="Hold B + walk: push crate";lines[2]="Up: pause both consoles";lines[3]="Get key; both reach exit";}
+  else if(controlsPage==CROWN){lines[0]="One host and four guests";lines[1]="D-pad: move into the carrier";lines[2]="Hold the crown for 15s total";lines[3]="Hold B to leave";}
+#ifdef MINICONSOLE_GAME_BOY
+  else if (controlsPage==GAME_BOY){lines[0]="D-pad, A and B in games";lines[1]="Hold A+B for game menu";lines[2]="Start and Select in menu";lines[3]="Save & exit to close ROM";}
+#endif
   else if(controlsPage==SOKOBAN){lines[0]="D-pad: walk / push boxes";lines[1]="Put each box on a target";lines[2]="A: undo   B: pause / save";lines[3]="Paused Left: restart level";}
   else {lines[0]="Left/Right: move";lines[1]=controlsPage==BREAKOUT?"A: serve the ball":"Hold A: fire";lines[2]="B: pause and save";lines[3]="Paused: A resume, B home";}
   for(int i=0;i<4;++i)text(8,46+i*20,lines[i]);
@@ -288,6 +319,12 @@ bool render(uint32_t now) {
   switch(screen){case HOME:library(false);break;case PARTY_LIBRARY:library(true);break;case SYSTEM_MENU:systemMenu();break;
     case SETTINGS:settings();break;case CONTROLS:controls();break;case BUTTON_TEST:buttonTest();break;case CONTINUE_PROMPT:continuePrompt();break;
     case APPEARANCE:appearance();break;case COLOR_EDITOR:colorEditor();break;
+    case CONSOLE_NAME:
+      if (CROWN_IN_MENU) {
+        usePalette(UITheme::preset(0)); c().fillScreen(BG); c().setFont(nullptr);
+        drawConsoleName(c(), BG, TEXT, ACCENT);
+      }
+      break;
     case NEW_READY:case BLOCKS_READY:ready();break;case DRINK_COUNTER:counter(now);break;case PARTY_PLAYING:party(now);break;
     default:pauseOrOver();break;}
   return true;

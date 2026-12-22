@@ -5,6 +5,13 @@
 #include "ConsoleTFT114.h"
 #include "UITheme.h"
 #include "SnakeMotion.h"
+#if !defined(MINICONSOLE_HOST_TEST) && !defined(MINICONSOLE_NO_GAME_BOY)
+#define MINICONSOLE_GAME_BOY 1
+#include "src/emulation/EmulatorApp.h"
+#ifdef MINICONSOLE_USB_BENCH
+#include "src/emulation/EmulatorBench.h"
+#endif
+#endif
 #else
 #include <Adafruit_SSD1306.h>
 #endif
@@ -15,6 +22,7 @@
 #include "BlockBattle.h"
 #include "BattleRadio.h"
 #include "PartnersLink.h"
+#include "PocketCrown.h"
 #include "BreakoutGame.h"
 #include "InvadersGame.h"
 #include "SokobanGame.h"
@@ -23,7 +31,7 @@
 #include "ConsoleSound.h"
 #include <atomic>
 #include <DoomPiezo.h>
-#ifndef MINICONSOLE_HOST_TEST
+#if !defined(MINICONSOLE_HOST_TEST) && !defined(MINICONSOLE_NO_DOOM)
 #include <DoomPort.h>
 #endif
 
@@ -53,17 +61,63 @@ BreakoutGame breakout;
 InvadersGame invaders;
 SokobanGame sokoban;
 MotorwaysGame motorways;
-enum GameId : uint8_t { SNAKE, BLOCKS, BREAKOUT, INVADERS, SOKOBAN, DOOM, MOTORWAYS, PARTNERS, GAME_COUNT };
-constexpr const char *GAME_NAMES[] = {"SNAKE", "TETRIS", "BREAKOUT", "INVADERS", "SOKOBAN", "DOOM", "MICRO MOTORWAYS", "POCKET PARTNERS"};
-constexpr const char *GAME_GENRES[] = {"ARCADE", "PUZZLE", "ARCADE", "SHOOTER", "PUZZLE", "FPS", "STRATEGY", "CO-OP PUZZLE"};
+#if defined(MINICONSOLE_USB_BENCH) && !defined(MINICONSOLE_CROWN_BENCH)
+// Keep the existing ROM and arcade diagnostics within the app partition.
+constexpr bool CROWN_IN_MENU = false;
+#else
+constexpr bool CROWN_IN_MENU = true;
+#endif
+enum GameId : uint8_t { SNAKE, BLOCKS, BREAKOUT, INVADERS, SOKOBAN, DOOM, MOTORWAYS, PARTNERS,
+#ifdef MINICONSOLE_GAME_BOY
+  GAME_BOY,
+#endif
+  CROWN, GAME_COUNT = CROWN + CROWN_IN_MENU };
+constexpr const char *GAME_NAMES[] = {"SNAKE", "TETRIS", "BREAKOUT", "INVADERS", "SOKOBAN", "DOOM", "MICRO MOTORWAYS", "POCKET PARTNERS"
+#ifdef MINICONSOLE_GAME_BOY
+  , "GAME BOY"
+#endif
+  , "POCKET CROWN"
+};
+constexpr const char *GAME_GENRES[] = {"ARCADE", "PUZZLE", "ARCADE", "SHOOTER", "PUZZLE", "FPS", "STRATEGY", "CO-OP PUZZLE"
+#ifdef MINICONSOLE_GAME_BOY
+  , "GB / GAME BOY COLOR"
+#endif
+  , "5-PLAYER TAG"
+};
 enum Screen : uint8_t {
   HOME, SETTINGS, CONTROLS, BUTTON_TEST, PLAYING, PAUSED, GAME_OVER,
   BLOCKS_READY, BLOCKS_PLAYING, BLOCKS_PAUSED, BLOCKS_OVER,
   SYSTEM_MENU, NEW_READY, NEW_PLAYING, NEW_PAUSED, NEW_OVER, CONTINUE_PROMPT, DOOM_RUNNING,
   DRINK_COUNTER, PARTY_LIBRARY, PARTY_PLAYING, APPEARANCE, COLOR_EDITOR, BATTLE_LOBBY, PARTNERS_ROOM
+#ifdef MINICONSOLE_GAME_BOY
+  , GB_MENU, GB_UPLOAD, GB_PLAY, GB_PAUSE
+#endif
+  , CROWN_ROOM, CONSOLE_NAME
 };
 Screen screen = HOME;
 uint8_t menuItem = 0, settingItem = 0, speed = 1, controlsPage = 0;
+constexpr uint16_t installedGames = ((1 << CROWN) - 1)
+#ifdef MINICONSOLE_NO_DOOM
+    & ~(1 << DOOM)
+#endif
+    ;
+constexpr uint16_t availableGames = installedGames | (CROWN_IN_MENU ? 1 << 9 : 0);
+uint16_t visibleGames = availableGames;
+
+bool gameVisible(uint8_t id) { return id < GAME_COUNT && (visibleGames & (1 << (id == CROWN ? 9 : id))); }
+
+uint8_t visibleGameRank(uint8_t id) {
+  uint8_t rank = 0;
+  for (uint8_t i = 0; i < id; ++i) rank += gameVisible(i);
+  return rank;
+}
+
+uint8_t nextVisibleGame(uint8_t id, int direction, bool controls = false) {
+  const uint8_t count = GAME_COUNT + controls;
+  do { id = (id + count + direction) % count; }
+  while (!gameVisible(id) && !(controls && id == GAME_COUNT));
+  return id;
+}
 bool wrapEdges = false, flipped = false, displayReady = false, won = false, newBest = false;
 uint16_t best = 0;
 uint32_t blocksBest = 0;
@@ -132,7 +186,7 @@ bool soundMuted = false, soundSaveFailed = false;
 bool musicEnabled = true, musicSaveFailed = false;
 bool matchGameTheme = true, gameThemeSaveFailed = false;
 std::atomic<uint8_t> pendingDoomSound{0};
-void playSound(Sound effect, uint32_t now) { sound.play(effect, now); }
+void playSound(ConsoleSound::Effect effect, uint32_t now) { sound.play(effect, now); }
 void silenceSound() { sound.setMusic(false,millis());sound.stop(); pendingDoomSound.store(0); }
 extern "C" void miniconsole_doom_sound(DoomPiezoEvent event) {
   static constexpr Sound cues[]={Sound::None,Sound::Navigate,Sound::Confirm,Sound::Back,
@@ -154,7 +208,7 @@ void serviceDoomSound(uint32_t now,bool paused) {
 }
 
 bool doomHasSave() {
-#ifdef MINICONSOLE_HOST_TEST
+#if defined(MINICONSOLE_HOST_TEST) || defined(MINICONSOLE_NO_DOOM)
   return false;
 #else
   return DoomPort_saved();
@@ -190,7 +244,7 @@ uint16_t snakeInterval() {
 bool portraitScreen() { return (screen >= BLOCKS_READY && screen <= BLOCKS_OVER)||screen==BATTLE_LOBBY; }
 
 uint8_t settingsCount() {
-  return (goingOut?6:5)
+  return (goingOut?6:5) + CROWN_IN_MENU
 #ifdef MINICONSOLE_TFT114
     +2
 #endif
@@ -202,6 +256,9 @@ int8_t gameThemeSettingItem() {
 #else
   return -1; // Color-background preference is only shown on the TFT.
 #endif
+}
+int8_t consoleNameSettingItem() {
+  return CROWN_IN_MENU ? settingsCount() - (gameThemeSettingItem() < 0 ? 3 : 4) : -1;
 }
 uint8_t musicSettingItem() { return settingsCount()-2; }
 uint8_t muteSettingItem() { return settingsCount()-1; }
@@ -316,7 +373,7 @@ void handleDrinkCounter(uint32_t now) {
   }
   if (buttons[LEFT].pressed || buttons[UP].pressed || buttons[RIGHT].pressed || buttons[DOWN].pressed) {
     selectionAt = now;
-    if (buttons[LEFT].pressed || buttons[UP].pressed) { menuItem = GAME_COUNT - 1; changeScreen(HOME); }
+    if (buttons[LEFT].pressed || buttons[UP].pressed) { menuItem = nextVisibleGame(0, -1); changeScreen(HOME); }
     else { partyItem = 0; changeScreen(PARTY_LIBRARY); }
     return;
   }
@@ -348,6 +405,10 @@ void handleDrinkCounter(uint32_t now) {
   }
 }
 
+#if defined(MINICONSOLE_USB_BENCH) && !defined(MINICONSOLE_HOST_TEST)
+void crownBenchStatus();
+#endif
+
 void pollButtons(uint32_t now) {
 #if defined(MINICONSOLE_USB_BENCH) && !defined(MINICONSOLE_HOST_TEST)
   static uint32_t injectedUntil[KEY_COUNT];
@@ -357,16 +418,33 @@ void pollButtons(uint32_t now) {
       char c = Serial.read(); const char *key = strchr(keys, c);
       if (c == '!') doomDumpRequested = true;
 #ifdef MINICONSOLE_TFT114
-      if (c == '?') Serial.printf("UI_STATE screen=%u setting=%u item=%u role=%u channel=%u theme=%u preview=%u bg=%04X panel=%04X accent=%04X text=%04X\n",
+#ifdef MINICONSOLE_CROWN_BENCH
+      if (c == '?') Serial.printf("UI_STATE screen=%u setting=%u game=%u\n", screen, settingItem, menuItem);
+#else
+      if (c == '?') Serial.printf("UI_STATE screen=%u setting=%u item=%u role=%u channel=%u theme=%u preview=%u bg=%04X panel=%04X accent=%04X text=%04X game=%u\n",
         unsigned(screen),unsigned(settingItem),unsigned(appearanceItem),unsigned(colorRole),unsigned(colorChannel),unsigned(menuTheme.preset),unsigned(pendingTheme.preset),
-        pendingTheme.color[0],pendingTheme.color[1],pendingTheme.color[2],pendingTheme.color[3]);
+        pendingTheme.color[0],pendingTheme.color[1],pendingTheme.color[2],pendingTheme.color[3],unsigned(menuItem));
 #endif
+#endif
+#ifndef MINICONSOLE_CROWN_BENCH
       if(c=='?'&&menuItem==MOTORWAYS)Serial.printf("MOTORWAYS ticks=%lu score=%lu homes=%u destinations=%u stock=%u bridges=%u cars=%u editing=%u valid=%u alive=%u\n",
         (unsigned long)motorways.ticks,(unsigned long)motorways.score,motorways.homeCount,motorways.destCount,motorways.stock,motorways.bridges,
         unsigned([]{unsigned n=0;for(const auto &car:motorways.cars)n+=car.active;return n;}()),motorways.editing,motorways.valid(),motorways.alive);
       if(c=='?'&&screen==PARTNERS_ROOM)Serial.printf("PARTNERS host=%u phase=%u paired=%u ready=%u peerReady=%u level=%u stage=%u tick=%lu paused=%u key=%u deaths=%u x0=%d y0=%d x1=%d y1=%d\n",partners.link.host,partners.link.phase,partners.link.paired,partners.link.ready,partners.link.peerReady,partners.game.level,partners.game.stage,(unsigned long)partners.game.ticks,partners.paused(),partners.game.key,partners.game.deaths,partners.game.players[0].x,partners.game.players[0].y,partners.game.players[1].x,partners.game.players[1].y);
+#endif
+      if(CROWN_IN_MENU&&c=='?'&&screen==CROWN_ROOM)crownBenchStatus();
+#ifdef MINICONSOLE_GAME_BOY
+#ifndef MINICONSOLE_CROWN_BENCH
+      if (c == '?' && menuItem == GAME_BOY) EmulatorApp::status();
+      if ((c == '@' || c == '%') && screen == GB_UPLOAD) EmulatorBench::upload(c == '%');
+      if (c == '~' && screen == GB_MENU) { EmulatorBench::clean(); EmulatorApp::refresh(); }
+      if (c == 'g' && screen == GB_PLAY) injectedUntil[A] = injectedUntil[B] = now + 750;
+#endif
+#endif
+#ifndef MINICONSOLE_CROWN_BENCH
       if(c=='v'&&battleMode&&battle.phase==BlockBattle::RUNNING)battle.clear(4); // Bench-only attack transport probe.
       if(c=='?'&&battleMode)Serial.printf("BATTLE phase=%u host=%u paired=%u ready=%u peerReady=%u session=%lu seed=%lu pending=%u sent=%lu outcome=%u\n",battle.phase,battle.host,battle.paired,battle.ready,battle.peerReady,(unsigned long)battle.session,(unsigned long)battle.seed,battle.pending,(unsigned long)battle.sent,battle.outcome);
+#endif
       if (key && *key) injectedUntil[key - keys] = now + 140;
     }
   }
@@ -434,7 +512,7 @@ void clearCheckpoint() {
 }
 
 bool saveCheckpoint(uint32_t now) {
-  if(menuItem==PARTNERS||(battleMode&&menuItem==BLOCKS))return false;
+  if(menuItem==PARTNERS||menuItem==CROWN||(battleMode&&menuItem==BLOCKS))return false;
   pauseSaved = false;
   if (!storageReady) return false;
   checkpoint.gameId = menuItem;
@@ -659,16 +737,20 @@ void saveArcadeBest() {
   }
 }
 
+#include "ConsoleName.h"
+#include "WebPreset.h"
 #include "PartnersController.h"
+#include "CrownController.h"
 
 void startSelectedGame(uint32_t now) {
   if(menuItem==PARTNERS){openPartners(now);return;}
+  if(CROWN_IN_MENU&&menuItem==CROWN){openCrown();return;}
   newBest = false;
   if (menuItem == DOOM) {
     BattleRadio::stop();battleMode=false;
 #ifdef MINICONSOLE_HOST_TEST
     changeScreen(DOOM_RUNNING);
-#else
+#elif !defined(MINICONSOLE_NO_DOOM)
     doomAssetsMissing = !DoomPort_available();
     if (doomAssetsMissing) { changeScreen(NEW_READY); return; }
     doomInputArmed = false;
@@ -858,8 +940,17 @@ void handleMotorwaysInput(uint32_t now) {
   }
 }
 
+#ifdef MINICONSOLE_GAME_BOY
+#include "EmulatorInput.h"
+#endif
+
 void handleInput(uint32_t now) {
+#ifdef MINICONSOLE_GAME_BOY
+  if (handleEmulatorInput(now)) return;
+#endif
   if(screen==PARTNERS_ROOM){handlePartnersInput(now);return;}
+  if(CROWN_IN_MENU&&screen==CROWN_ROOM){handleCrownInput(now);return;}
+  if(CROWN_IN_MENU&&screen==CONSOLE_NAME){handleConsoleName(now);return;}
   if(screen==BATTLE_LOBBY){handleBattleLobby(now);return;}
   if(menuItem==MOTORWAYS&&(screen==NEW_PLAYING||screen==NEW_PAUSED)){handleMotorwaysInput(now);return;}
   bool menuScreen=screen==HOME||screen==SYSTEM_MENU||screen==SETTINGS||screen==CONTROLS||
@@ -883,7 +974,7 @@ void handleInput(uint32_t now) {
     }
     if (buttons[RIGHT].pressed || buttons[DOWN].pressed) {
       menuAPending = false; selectionAt = now;
-      if (partyItem == PARTY_COUNT - 1) { menuItem = 0; changeScreen(HOME); return; }
+      if (partyItem == PARTY_COUNT - 1) { menuItem = nextVisibleGame(GAME_COUNT - 1, 1); changeScreen(HOME); return; }
       ++partyItem;
     }
     if (buttons[B].pressed) { changeScreen(SYSTEM_MENU); return; }
@@ -900,12 +991,12 @@ void handleInput(uint32_t now) {
     }
   } else if (screen == HOME) {
     if (buttons[LEFT].pressed || buttons[UP].pressed) {
-      if (goingOut && menuItem == 0) { partyItem = PARTY_COUNT - 1; changeScreen(PARTY_LIBRARY); return; }
-      menuItem = (menuItem + GAME_COUNT - 1) % GAME_COUNT; selectionAt = now; menuAPending = false;
+      if (goingOut && visibleGameRank(menuItem) == 0) { partyItem = PARTY_COUNT - 1; changeScreen(PARTY_LIBRARY); return; }
+      menuItem = nextVisibleGame(menuItem, -1); selectionAt = now; menuAPending = false;
     }
     if (buttons[RIGHT].pressed || buttons[DOWN].pressed) {
-      if (goingOut && menuItem == GAME_COUNT - 1) { changeScreen(DRINK_COUNTER); return; }
-      menuItem = (menuItem + 1) % GAME_COUNT; selectionAt = now; menuAPending = false;
+      if (goingOut && nextVisibleGame(menuItem, 1) <= menuItem) { changeScreen(DRINK_COUNTER); return; }
+      menuItem = nextVisibleGame(menuItem, 1); selectionAt = now; menuAPending = false;
     }
     if (buttons[B].pressed) { changeScreen(SYSTEM_MENU); return; }
     // Library A activates on release so its long hold can stay a hidden shortcut.
@@ -919,6 +1010,13 @@ void handleInput(uint32_t now) {
       menuAPending = false;
       if ((menuItem == DOOM && doomHasSave()) || (checkpointAvailable && checkpoint.gameId == menuItem)) changeScreen(CONTINUE_PROMPT);
       else if(menuItem==PARTNERS)openPartners(now);
+      else if(CROWN_IN_MENU&&menuItem==CROWN)openCrown();
+#ifdef MINICONSOLE_GAME_BOY
+      else if (menuItem == GAME_BOY) {
+        EmulatorApp::refresh();
+        changeScreen(GB_MENU);
+      }
+#endif
       else if (menuItem == BLOCKS) changeScreen(BLOCKS_READY);
       else changeScreen(NEW_READY);
     }
@@ -930,7 +1028,7 @@ void handleInput(uint32_t now) {
     }
     else if (buttons[LEFT].pressed) {
       if (menuItem == DOOM) {
-#ifndef MINICONSOLE_HOST_TEST
+#if !defined(MINICONSOLE_HOST_TEST) && !defined(MINICONSOLE_NO_DOOM)
         DoomPort_clearSaved();
 #endif
         doomResumeRequested = false;
@@ -958,6 +1056,10 @@ void handleInput(uint32_t now) {
       return;
     }
 #endif
+    if (settingItem == consoleNameSettingItem()) {
+      if (buttons[A].pressed) openConsoleName();
+      return;
+    }
     int change = buttons[LEFT].pressed ? -1 : (buttons[RIGHT].pressed || buttons[A].pressed ? 1 : 0);
     if (change) {
       if(settingItem==gameThemeSettingItem()) {
@@ -1004,8 +1106,8 @@ void handleInput(uint32_t now) {
       if(c!=next){c=next;pendingTheme.preset=UITheme::CUSTOM;appearanceSaveFailed=false;}}
 #endif
   } else if (screen == CONTROLS) {
-    if (buttons[LEFT].pressed) controlsPage = (controlsPage + GAME_COUNT) % (GAME_COUNT+1);
-    if (buttons[RIGHT].pressed) controlsPage = (controlsPage + 1) % (GAME_COUNT+1);
+    if (buttons[LEFT].pressed) controlsPage = nextVisibleGame(controlsPage, -1, true);
+    if (buttons[RIGHT].pressed) controlsPage = nextVisibleGame(controlsPage, 1, true);
     if (buttons[B].pressed || buttons[A].pressed) changeScreen(SYSTEM_MENU);
   } else if (screen == BUTTON_TEST) {
     if (buttons[B].held && now - buttons[B].heldAt >= 800 && now - testEnteredAt >= 800) changeScreen(SYSTEM_MENU);
@@ -1312,8 +1414,13 @@ void drawAlien(int x, int y, int type, bool alternate, int scale = 1) {
 }
 
 void drawCartridgeIcon(uint8_t id, int x, int y, uint32_t now) {
-  static constexpr uint16_t colors[] = {0x5F26, 0xBAFF, 0xFD45, 0x67E9, 0xFFE5, 0xF9C6, 0x3EFF, 0xFD45};
-  static_assert(sizeof(colors) / sizeof(colors[0]) == GAME_COUNT, "Each cartridge needs an icon color");
+  static constexpr uint16_t colors[] = {0x5F26, 0xBAFF, 0xFD45, 0x67E9, 0xFFE5, 0xF9C6, 0x3EFF, 0xFFE5,
+#ifdef MINICONSOLE_GAME_BOY
+    0xA714,
+#endif
+    0xFE28,
+  };
+  static_assert(sizeof(colors) / sizeof(colors[0]) == CROWN + 1, "One color per cartridge");
   displayInk(colors[id]);
   if (id == SNAKE) {
     const int cx[] = {0,0,0,1,2,2,3,4}, cy[] = {3,2,1,1,1,2,2,2};
@@ -1345,6 +1452,11 @@ void drawCartridgeIcon(uint8_t id, int x, int y, uint32_t now) {
   } else if(id==MOTORWAYS) {
     oled.drawLine(x+3,y+3,x+3,y+22,WHITE);oled.drawLine(x+3,y+22,x+23,y+22,WHITE);
     oled.drawLine(x+23,y+22,x+23,y+5,WHITE);oled.fillCircle(x+3,y+3,3,WHITE);oled.drawRect(x+20,y+1,7,7,WHITE);
+  } else if(id==CROWN) {
+    oled.fillTriangle(x+1,y+4,x+10,y+13,x+10,y+20,WHITE);
+    oled.fillTriangle(x+25,y+4,x+16,y+13,x+16,y+20,WHITE);
+    oled.fillTriangle(x+5,y+20,x+13,y+2,x+21,y+20,WHITE);
+    oled.fillRect(x+5,y+22,17,3,WHITE);
   } else {
     // Helmet, eyes and muzzle of the original Doom marine.
     oled.drawRoundRect(x + 3, y + 2, 22, 23, 4, WHITE);
@@ -1356,7 +1468,7 @@ void drawCartridgeIcon(uint8_t id, int x, int y, uint32_t now) {
   displayInk();
 }
 
-uint8_t libraryPages() { return GAME_COUNT + (goingOut ? PARTY_COUNT + 1 : 0); }
+uint8_t libraryPages() { return visibleGameRank(GAME_COUNT) + (goingOut ? PARTY_COUNT + 1 : 0); }
 
 void drawPageNumber(uint8_t page) {
   char label[8]; snprintf(label, sizeof(label), "%u/%u", page + 1, libraryPages());
@@ -1511,15 +1623,16 @@ void drawPartyGame(uint32_t now) {
 void drawLibrary(uint32_t now) {
   heading("POCKET ARCADE");
   char line[18];
-  drawPageNumber(menuItem + (goingOut ? PARTY_COUNT + 1 : 0));
+  drawPageNumber(visibleGameRank(menuItem) + (goingOut ? PARTY_COUNT + 1 : 0));
   // A brief inset highlight makes changing cartridges feel responsive.
   oled.drawRoundRect(10, 13, 108, 36, 3, WHITE);
   if (now - selectionAt < 130) oled.drawRoundRect(12, 15, 104, 32, 2, WHITE);
   drawCartridgeIcon(menuItem, 16, 18, now);
-  textAt(49, 18, menuItem==MOTORWAYS?"MOTORWAYS":GAME_NAMES[menuItem]);
+  textAt(49, 18, menuItem==MOTORWAYS?"MOTORWAYS":menuItem==CROWN?"CROWN":GAME_NAMES[menuItem]);
   bool hasSave = menuItem == DOOM ? doomHasSave() : checkpointAvailable && checkpoint.gameId == menuItem;
   textAt(49, 28, hasSave ? "SAVED GAME" : GAME_GENRES[menuItem]);
   if (menuItem == DOOM) snprintf(line, sizeof(line), "9 LEVELS");
+  else if (menuItem == CROWN) snprintf(line, sizeof(line), "ESP-NOW");
   else if (menuItem == SOKOBAN) snprintf(line, sizeof(line), "%u/10 CLEAR", sokoSolved);
   else {
     uint32_t record = menuItem == SNAKE ? best : menuItem == BLOCKS ? blocksBest : menuItem == BREAKOUT ? breakoutBest : menuItem == MOTORWAYS ? motorBest : invadersBest;
@@ -1528,7 +1641,7 @@ void drawLibrary(uint32_t now) {
   textAt(49, 39, line);
   oled.fillTriangle(2, 30, 6, 26, 6, 34, WHITE);
   oled.fillTriangle(125, 30, 121, 26, 121, 34, WHITE);
-  drawPageDots(menuItem + (goingOut ? PARTY_COUNT + 1 : 0));
+  drawPageDots(visibleGameRank(menuItem) + (goingOut ? PARTY_COUNT + 1 : 0));
   centerText(57, hasSave ? "A:CONTINUE B:SYSTEM" : "A:PLAY  B:SYSTEM");
 }
 
@@ -1768,11 +1881,19 @@ void drawNewGameScreen(uint32_t now) {
 #include "MotorwaysUI.h"
 #include "BattleUI.h"
 #include "PartnersUI.h"
+#include "CrownUI.h"
+#ifdef MINICONSOLE_GAME_BOY
+#include "EmulatorUI.h"
+#endif
 
 void render(uint32_t now) {
 #ifdef MINICONSOLE_TFT114
   oled.setBackground(screen==NEW_PLAYING&&menuItem==INVADERS?0:ConsoleTFT114::BACKGROUND);
-  if (PartnersUI::render(now) || BattleUI::render(now) || MotorwaysUI::render(now) || TFTGames::render(now) || TFTUI::render(now)) {
+  if (
+#ifdef MINICONSOLE_GAME_BOY
+      renderEmulator() ||
+#endif
+      (CROWN_IN_MENU && CrownUI::render(now)) || PartnersUI::render(now) || BattleUI::render(now) || MotorwaysUI::render(now) || TFTGames::render(now) || TFTUI::render(now)) {
     uint32_t transferStart=micros();oled.presentPhysical();
     transferMicros+=micros()-transferStart;++frameCount;return;
   }
@@ -1784,6 +1905,10 @@ void render(uint32_t now) {
   if(screen==PARTNERS_ROOM){
 #ifndef MINICONSOLE_TFT114
     PartnersUI::draw(now);
+#endif
+  }else if(CROWN_IN_MENU&&screen==CROWN_ROOM){
+#ifndef MINICONSOLE_TFT114
+    CrownUI::draw(now);
 #endif
   }else if(battleMode&&(screen==BATTLE_LOBBY||screen==BLOCKS_PAUSED||screen==BLOCKS_OVER)){
 #ifndef MINICONSOLE_TFT114
@@ -1815,6 +1940,7 @@ void render(uint32_t now) {
       if(i==0)snprintf(row,sizeof(row),"Speed: %s",SPEED_NAMES[speed]);
       else if(i==1)snprintf(row,sizeof(row),"Walls: %s",wrapEdges?"WRAP":"SOLID");
       else if(i==2)snprintf(row,sizeof(row),"Flip screen: %s",flipped?"ON":"OFF");
+      else if(i==consoleNameSettingItem())snprintf(row,sizeof(row),"Name: %s",consoleName);
       else if(i==musicSettingItem())snprintf(row,sizeof(row),"Music: %s",musicEnabled?"ON":"OFF");
       else if(i==muteSettingItem())snprintf(row,sizeof(row),"Mute: %s",soundMuted?"ON":"OFF");
       else if(drinkGoal)snprintf(row,sizeof(row),"Drink goal: %u",drinkGoal);
@@ -1823,7 +1949,9 @@ void render(uint32_t now) {
     }
     if(settingsTop)oled.fillTriangle(123,12,120,15,126,15,WHITE);
     if(settingsTop+4<count)oled.fillTriangle(123,54,120,51,126,51,WHITE);
-    centerText(57, "L/R:CHANGE  B:BACK");
+    centerText(57, settingItem==consoleNameSettingItem()?"A:RENAME  B:BACK":"L/R:CHANGE  B:BACK");
+  } else if (CROWN_IN_MENU && screen == CONSOLE_NAME) {
+    drawConsoleName(oled, BLACK, WHITE, WHITE);
   } else if (screen == CONTROLS) {
     heading(controlsPage == GAME_COUNT ? "TETRIS SCORING" : GAME_NAMES[controlsPage]);
     if (controlsPage == GAME_COUNT) {
@@ -1849,6 +1977,9 @@ void render(uint32_t now) {
     } else if (controlsPage == MOTORWAYS) {
       textAt(0,16,"A:begin/confirm road");textAt(0,26,"D-pad:move/draw");
       textAt(0,36,"B:tools HOLD B:pause");textAt(0,46,"Match house to shape");
+    } else if (controlsPage == CROWN) {
+      textAt(0,16,"Host + 4 guests");textAt(0,26,"D-pad:move and tag");
+      textAt(0,36,"Hold crown for 15s");textAt(0,46,"Hold B to leave");
     } else if (controlsPage == SOKOBAN) {
       textAt(0, 16, "D-PAD: walk/push");
       textAt(0, 26, "Put all boxes on dots");
@@ -1937,6 +2068,11 @@ void setup() {
   silenceSound();doomSoundPaused=false;
   for (int i = 0; i < KEY_COUNT; ++i) pinMode(BUTTON_PINS[i], INPUT_PULLUP);
   storageReady = prefs.begin("miniconsole", false);
+  loadWebPreset();
+  visibleGames = storageReady ? prefs.getUShort(WEB_GAMES_KEY, availableGames) & availableGames : availableGames;
+  if (!visibleGames) visibleGames = availableGames;
+  if (!gameVisible(menuItem)) menuItem = nextVisibleGame(GAME_COUNT - 1, 1);
+  loadConsoleName();
   soundMuted=storageReady&&prefs.getBool("muted",false);soundSaveFailed=false;
   musicEnabled=!storageReady||prefs.getBool("musicOn",true);musicSaveFailed=false;
   matchGameTheme=!storageReady||prefs.getBool("gameTheme",true);gameThemeSaveFailed=false;
@@ -1965,7 +2101,7 @@ void setup() {
     sokoSolved = prefs.getUChar("sokoSolved", 0);
     if (sokoSolved > SokobanGame::LEVELS) sokoSolved = 0;
     sokoLevel = sokoSolved < SokobanGame::LEVELS ? sokoSolved : 0;
-    if (loadCheckpoint()) { menuItem = checkpoint.gameId; screen = CONTINUE_PROMPT; }
+    if (loadCheckpoint() && gameVisible(checkpoint.gameId)) { menuItem = checkpoint.gameId; screen = CONTINUE_PROMPT; }
     uint32_t out = prefs.getUInt("goingOut", 0);
     if ((out & ~OUT_MODE_FLAG) <= MAX_DRINKS) {
       goingOut = (out & OUT_MODE_FLAG) != 0; drinkCount = out & ~OUT_MODE_FLAG;
@@ -1973,9 +2109,9 @@ void setup() {
     drinkGoal = prefs.getUChar("drinkGoal", 0);
     if (drinkGoal > MAX_DRINK_GOAL) drinkGoal = 0;
   }
-#ifndef MINICONSOLE_HOST_TEST
-  if (prefs.getBool("doomResume", false) && doomHasSave()) { screen = CONTINUE_PROMPT; menuItem = DOOM; }
-  if (DoomPort_returned()) { screen = HOME; menuItem = DOOM; }
+#if !defined(MINICONSOLE_HOST_TEST) && !defined(MINICONSOLE_NO_DOOM)
+  if (gameVisible(DOOM) && prefs.getBool("doomResume", false) && doomHasSave()) { screen = CONTINUE_PROMPT; menuItem = DOOM; }
+  if (DoomPort_returned() && gameVisible(DOOM)) { screen = HOME; menuItem = DOOM; }
 #endif
   if (goingOut) screen = DRINK_COUNTER;
 #ifdef MINICONSOLE_TFT114
@@ -1986,6 +2122,7 @@ void setup() {
   Wire.setClock(400000);
   Wire.setTimeOut(25);
   displayReady = initializeDisplay();
+  Serial.printf("Console name: %s\n", consoleName);
 #ifdef MINICONSOLE_TFT114
   applyRotation();
   Serial.println("MiniConsole v4 TFT / arcade + party games boot; GPIO4 piezo effects");
@@ -2001,7 +2138,7 @@ void setup() {
 #endif
 }
 
-#ifndef MINICONSOLE_HOST_TEST
+#if !defined(MINICONSOLE_HOST_TEST) && !defined(MINICONSOLE_NO_DOOM)
 void dumpOLEDFrame() {
 #ifdef MINICONSOLE_TFT114
   DoomPort_dumpColorFrame(oled.physicalBuffer());
@@ -2089,7 +2226,7 @@ void loop() {
   sound.setMusic(musicEnabled&&screen==BLOCKS_PLAYING&&(!battleMode||!battle.frozen(millis())),now);
   sound.update(now);
   if (screen == DOOM_RUNNING) {
-#ifndef MINICONSOLE_HOST_TEST
+#if !defined(MINICONSOLE_HOST_TEST) && !defined(MINICONSOLE_NO_DOOM)
     serviceDoomSound(now,DoomPort_paused());
 #endif
     delay(1);return;
@@ -2099,6 +2236,7 @@ void loop() {
   serviceBattle(now);
   servicePartners(now);
   handleInput(now);
+  if(CROWN_IN_MENU)serviceCrown(now);
   if (screen == PLAYING) {
     uint16_t interval=snakeInterval();
     if (now - lastStep >= uint32_t(interval)) {
@@ -2124,8 +2262,19 @@ void loop() {
   }
   // Request 60 fps; throughput is limited by the profile's buffered transfer.
   // The old 33 ms limit held the display to 30 fps even when the bus was faster.
+#ifdef MINICONSOLE_GAME_BOY
+  if (screen == GB_PLAY) {
+    if (EmulatorApp::update(micros(), flipped) && displayReady) {
+      uint32_t transferStart = micros();
+      oled.presentEmulator(EmulatorApp::pixels(), GameBoyCore::Width, EmulatorApp::clearPillars());
+      transferMicros += micros() - transferStart;
+      ++frameCount;
+    }
+    if (!EmulatorApp::active()) changeScreen(GB_MENU);
+  } else
+#endif
   if (displayReady && now - lastFrame >= 16) { lastFrame = now; render(now); }
-#if defined(MINICONSOLE_USB_BENCH) && !defined(MINICONSOLE_HOST_TEST)
+#if defined(MINICONSOLE_USB_BENCH) && !defined(MINICONSOLE_HOST_TEST) && !defined(MINICONSOLE_NO_DOOM)
   if (doomDumpRequested && displayReady) { doomDumpRequested = false; dumpOLEDFrame(); }
 #endif
   if (now - lastStatus >= 5000) {

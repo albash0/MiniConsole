@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MiniConsole Installer</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="masthead">
+    <div class="mark" aria-hidden="true"><span></span><i></i></div>
+    <div>MiniConsole<span class="head-divider"></span><span class="head-tool">Firmware installer</span></div>
+    <a href="https://github.com/albash0/MiniConsole" class="source-link">Project on GitHub ↗</a>
+  </header>
+  <main class="workspace">
+    <div class="intro">
+      <div>
+        <h1>Set up your console</h1>
+        <p>Choose a preset, make it yours, and install it over USB.</p>
+      </div>
+      <div class="screen-picker" aria-label="Console display">
+        <button type="button" data-display="tft" aria-pressed="true">1.14″ TFT</button>
+        <button type="button" data-display="oled" aria-pressed="false">0.96″ OLED</button>
+      </div>
+    </div>
+    <div class="layout">
+      <div class="sections">
+        <section class="panel" aria-labelledby="preset-heading">
+          <div class="section-head">
+            <h2 id="preset-heading">Presets</h2>
+            <button type="button" id="manage" class="quiet">Manage presets</button>
+          </div>
+          <div class="preset-list" id="presets"></div>
+        </section>
+        <section class="panel" aria-labelledby="games-heading">
+          <div class="section-head">
+            <div><h2 id="games-heading">Games</h2><p id="game-summary">Choose which games appear on the console.</p></div>
+            <button type="button" id="select-all" class="quiet">Select all</button>
+          </div>
+          <div class="game-list" id="games"></div>
+        </section>
+        <section class="panel" aria-labelledby="settings-heading">
+          <div class="section-head"><div><h2 id="settings-heading">Console settings</h2><p>Leave a setting on “Keep current” to use the console’s saved value.</p></div></div>
+          <div class="fields">
+            <label>Console name<input id="console-name" maxlength="10" pattern="[A-Za-z0-9 _\-]*" placeholder="Keep current" autocomplete="off"><span>Up to 10 letters, numbers, spaces, dashes or underscores.</span></label>
+            <label id="theme-field">Theme<select id="theme"><option value="keep">Keep current</option></select></label>
+            <label>Sound effects<select id="sound"><option value="keep">Keep current</option><option value="on">On</option><option value="off">Off</option></select></label>
+            <label>Music<select id="music"><option value="keep">Keep current</option><option value="on">On</option><option value="off">Off</option></select></label>
+          </div>
+          <div class="save-row">
+            <button type="button" id="save" class="secondary">Save as preset</button>
+          </div>
+        </section>
+      </div>
+      <aside class="panel install" aria-labelledby="install-heading">
+        <div class="install-art" aria-hidden="true">
+          <div class="device"><b>+</b><div><em></em><em></em><em></em></div><i></i><i></i></div>
+        </div>
+        <h2 id="install-heading">Install firmware</h2>
+        <dl class="summary">
+          <div><dt>Display</dt><dd id="summary-display">1.14″ TFT</dd></div>
+          <div><dt>Build</dt><dd id="summary-build">Full</dd></div>
+          <div><dt>Size</dt><dd id="summary-size">Checking…</dd></div>
+        </dl>
+        <label class="mode"><input type="radio" name="mode" value="update" checked><span><strong>Update console</strong><small>Keep existing saves, ROMs and settings.</small></span></label>
+        <label class="mode"><input type="radio" name="mode" value="install"><span><strong>First-time install</strong><small>Set up a blank board or replace its flash layout.</small></span></label>
+        <button type="button" id="flash" class="primary" disabled>Connect &amp; flash</button>
+        <button type="button" id="download" class="quiet download" disabled>Download app image</button>
+        <div class="feedback" id="feedback" role="status" aria-live="polite">Loading firmware catalog…</div>
+        <progress id="progress" max="100" value="0" hidden></progress>
+      </aside>
+    </div>
+    <noscript><p>JavaScript is required to customize a preset or flash over USB.</p></noscript>
+  </main>
+  <dialog id="save-dialog">
+    <form id="save-form">
+      <h2>Save a preset</h2>
+      <p>Custom presets are saved in this browser.</p>
+      <label>Preset name<input id="preset-name" maxlength="40" required autocomplete="off"></label>
+      <p id="save-error" class="error" role="alert"></p>
+      <div class="dialog-actions"><button type="button" class="secondary" data-close="save-dialog">Cancel</button><button class="primary" type="submit">Save preset</button></div>
+    </form>
+  </dialog>
+  <dialog id="manage-dialog">
+    <h2>Manage presets</h2>
+    <p>Load a saved preset to edit it, or export it to use in another browser.</p>
+    <div id="saved-list" class="saved-list"></div>
+    <p id="manage-error" class="error" role="alert"></p>
+    <div class="dialog-actions">
+      <input type="file" id="import-file" accept=".json,application/json" hidden>
+      <button type="button" id="import" class="secondary">Import JSON</button>
+      <button type="button" id="export" class="secondary">Export JSON</button>
+      <button type="button" class="quiet" data-close="manage-dialog">Done</button>
+    </div>
+  </dialog>
+  <dialog id="replace-dialog">
+    <form method="dialog">
+      <h2>Replace the flash layout?</h2>
+      <p>This board already has a different partition layout. Installing MiniConsole will overwrite parts of its current firmware and data.</p>
+      <div class="dialog-actions">
+        <button class="secondary" value="cancel" autofocus>Cancel</button>
+        <button class="primary" value="replace">Replace layout</button>
+      </div>
+    </form>
+  </dialog>
+  <script type="module" src="app.mjs"></script>
+</body>
+</html>

@@ -45,7 +45,7 @@ int main(int argc,char **argv){
   do{tap(UP);}while(settingItem!=3);assert(settingItem==3);tap(RIGHT);assert(drinkGoal==1);tap(DOWN);tap(A);assert(screen==APPEARANCE);
   pendingTheme={{0,0,0,0},UITheme::CUSTOM};dump("theme_black_editor");assert(oled.physicalBuffer()[0]==ConsoleTFT114::BACKGROUND);
   appearanceItem=4;tap(A);dump("theme_black_rgb");assert(oled.physicalBuffer()[0]==ConsoleTFT114::BACKGROUND);tap(B);tap(B);
-  assert(saveGoingOut(false,4));assert(settingsCount()==7);
+  assert(saveGoingOut(false,4));assert(settingsCount()==8);
   // Corrupt theme data cannot affect game saves, counters, or the boot palette.
   uint8_t record[UITheme::RECORD_SIZE];UITheme::encode(custom,record);
   for(size_t i=0;i<sizeof(record);++i){record[i]^=1;prefs.putBytes("theme",record,sizeof(record));loadTheme();assert(menuTheme.preset==0);record[i]^=1;}

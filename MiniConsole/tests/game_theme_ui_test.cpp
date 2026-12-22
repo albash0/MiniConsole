@@ -22,7 +22,7 @@ int main(){
  reboot();assert(matchGameTheme&&menuTheme.preset==6&&checkpointAvailable);
  assert(resumeCheckpoint(now));render(now);assert(oled.nativeCanvas().getPixel(0,0)==menuTheme.color[UITheme::BACKGROUND]);
  // Hidden goal and Appearance rows retain their existing positions.
- assert(saveGoingOut(true,0));openTheme();tap(LEFT);assert(!matchGameTheme);tap(UP);assert(settingItem==4);tap(A);assert(screen==APPEARANCE);
+ assert(saveGoingOut(true,0));openTheme();tap(LEFT);assert(!matchGameTheme);tap(UP);assert(settingItem==consoleNameSettingItem());tap(UP);assert(settingItem==4);tap(A);assert(screen==APPEARANCE);
  assert(saveGoingOut(false,0));reboot();assert(!matchGameTheme&&musicEnabled&&!soundMuted);
  puts("Game-theme setting: GPIO navigation, scrolling, classic/themed backgrounds, verified save/reboot/retry, independent audio, hidden rows and preserved palette/checkpoint passed.");
 }
