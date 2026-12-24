@@ -9,6 +9,7 @@ uint8_t seats=2,releaseTag=0,row=0;
 bool choosing=true,staying=false,wireless=false,hosting=true,radioError=false;
 uint32_t sentAt=0,leftAt=0,shownRevision=0;
 uint8_t playerCount(){return seats;}
+bool moved(Key key){return buttons[key].pressed||buttons[key].repeated;}
 bool ownTurn(){return !wireless||network.ownTurn();}
 void close(){BattleRadio::stop();staying=false;changeScreen(HOME);}
 void open(){BattleRadio::stop();battleMode=false;network=SalvageLink::Session{};choosing=true;staying=false;row=0;radioError=false;shownRevision=0;changeScreen(SALVAGE_SCREEN);}
@@ -35,8 +36,8 @@ bool action(SalvageLink::Action action,uint8_t tag,uint32_t now){
 void handle(uint32_t now){
   if(choosing){
     if(buttons[B].pressed){close();return;}
-    if(buttons[UP].repeated||buttons[DOWN].repeated)row^=1;
-    int dir=buttons[RIGHT].repeated?1:buttons[LEFT].repeated?-1:0;
+    if(moved(UP)||moved(DOWN))row^=1;
+    int dir=moved(RIGHT)?1:moved(LEFT)?-1:0;
     if(dir){if(!row)wireless=!wireless;else if(wireless)hosting=!hosting;else{int n=int(seats)+dir;seats=n<2?2:n>5?5:n;}}
     if(buttons[A].pressed){
       if(wireless){
@@ -61,7 +62,7 @@ void handle(uint32_t now){
     if(!ownTurn()||link.stalled(now)||network.pending)return;
   }
   if(game.phase==Phase::Release){
-    int dir=buttons[RIGHT].repeated||buttons[DOWN].repeated?1:buttons[LEFT].repeated||buttons[UP].repeated?-1:0;
+    int dir=moved(RIGHT)||moved(DOWN)?1:moved(LEFT)||moved(UP)?-1:0;
     if(dir){do{releaseTag=uint8_t((int(releaseTag)-1+dir+SalvageDive::TAGS)%SalvageDive::TAGS+1);}while(!(game.tags&SalvageDive::tagBit(releaseTag)));}
     if(buttons[A].pressed)action(SalvageLink::Release,releaseTag,now);
     if(buttons[B].pressed)action(SalvageLink::Release,0,now);

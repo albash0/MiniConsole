@@ -49,7 +49,7 @@ static_assert(BattleRadio::MAX_PACKET>=160,"Shared room packets fit the radio qu
 #endif
 
 constexpr int OLED_SDA = 9, OLED_SCL = 8;
-constexpr char FIRMWARE_VERSION[] = "v4.7.1";
+constexpr char FIRMWARE_VERSION[] = "v4.7.2";
 constexpr uint8_t SYSTEM_ITEM_COUNT = 4;
 enum Key : uint8_t { A, B, UP, RIGHT, LEFT, DOWN, KEY_COUNT };
 #ifdef MINICONSOLE_TFT114

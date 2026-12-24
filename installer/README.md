@@ -1,7 +1,7 @@
 # MiniConsole web installer
 
 Build and flash TFT and OLED presets from a desktop browser. The installer
-uses the tested v4.7.1 TFT or OLED build. Game boxes select which games appear
+uses the tested v4.7.2 TFT or OLED build. Game boxes select which games appear
 in the console library. SNES and Game Boy are available for TFT. Flip 7 offers
 local and 2–5-console ESP-NOW play; Pocket Partners uses the shared updated link.
 
@@ -41,7 +41,7 @@ after it restarts. If it stays in download mode after a verified write, tap RESE
 Downloaded app images contain only the application for the MiniConsole layout.
 No game ROMs or Doom assets are downloaded by the installer. The site uses
 Espressif’s esptool-js v0.7.1 over Web Serial. Update every console in a wireless
-match to v4.7.1; Pocket Partners uses a new protocol version.
+match to v4.7.2; Pocket Partners uses a new protocol version.
 
 ## Preview or publish
 
@@ -59,7 +59,7 @@ site from already-built firmware with `python3 tools/build_installer.py --from-b
 For GitHub hosting, push the installer sources to your repository, choose
 **GitHub Actions** under **Settings → Pages → Source**, and run
 **Publish MiniConsole installer** from Actions. That workflow generates the site
-and the two tested prebuilt application images committed under `firmware/v4.7.1`. It includes the bootloader and compatible
+and the two tested prebuilt application images committed under `firmware/v4.7.2`. It includes the bootloader and compatible
 partition table so the first-install and update paths can be checked separately.
 
 The Pages workflow packages the committed, tested binaries on each installer

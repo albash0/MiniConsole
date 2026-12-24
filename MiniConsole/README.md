@@ -738,3 +738,9 @@ Select **Evergreen** in Settings → Appearance for a deep green background,
 red accents and warm cream text with the usual gold highlights. It saves like
 the other themes and also appears in the web installer's theme list and presets.
 Existing preset IDs and custom palettes are preserved.
+
+### Flip 7 input fix (v4.7.2)
+
+Setup and card selection now respond to a single D-pad tap, with holding still
+repeating navigation. The debounce regression test uses actual 40 ms GPIO
+taps and separately checks A draws and tap/hold B behavior.

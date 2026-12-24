@@ -1,6 +1,6 @@
 # Tested firmware images
 
-Version: **v4.7.1**. These are the exact locally tested TFT and OLED builds.
+Version: **v4.7.2**. These are the exact locally tested TFT and OLED builds.
 The Pages workflow packages these files; it does not silently rebuild them.
 Both use the existing MiniConsole flash layout. Application-only updates preserve
 NVS, user ROMs and native saves. Bootloader/partition images support blank boards.
