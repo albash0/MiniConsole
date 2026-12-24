@@ -64,9 +64,19 @@ test("updates use compatible layout and leave other partitions alone", async () 
 });
 
 test("v4.7 game IDs, retired-preset migration and wireless entries", () => {
-  assert.equal(catalog.firmwareVersion,"v4.7");
+  assert.equal(catalog.firmwareVersion,"v4.7.1");
   assert.equal(Object.keys(catalog.bundles).length,2);
   assert.deepEqual(cleanPreset({title:"Old",games:["doom","crown"]}).games,["snes","partners"]);
   assert.throws(() => cleanPreset({title:"OLED",display:"oled",games:["snes","game-boy"]}));
   assert.ok(!catalog.doomAsset);
+});
+
+test("Evergreen installer preset retains its firmware theme ID", async () => {
+  const preset = cleanPreset({title:"Evergreen",display:"tft",games:["snake"],theme:"Evergreen"});
+  const bundle=catalog.bundles["tft-full"];
+  const bytes=new Uint8Array(await readFile(new URL(bundle.app.path,dist)));
+  const image=await personalizeImage(bytes,preset,123);
+  const at=Buffer.from(image).indexOf(PRESET_MARKER)+PRESET_MARKER.length;
+  assert.equal(image[at+7],11);
+  assert.equal(image[at+6]&4,4);
 });

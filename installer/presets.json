@@ -47,6 +47,24 @@
         "partners",
         "flip-7"
       ]
+    },
+    {
+      "title": "Evergreen",
+      "display": "tft",
+      "games": [
+        "snake",
+        "tetris",
+        "breakout",
+        "invaders",
+        "sokoban",
+        "snes",
+        "motorways",
+        "partners",
+        "game-boy",
+        "flip-7",
+        "oregon-trail"
+      ],
+      "theme": "Evergreen"
     }
   ]
 }

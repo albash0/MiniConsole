@@ -6,7 +6,7 @@ export const games = [
 ].map(([id, label, bit]) => ({ id, label, bit }));
 
 export const themes = ["Cyan", "Amber", "Violet", "Mint", "Mono", "Light",
-  "Rose", "Lavender", "Sage", "Sky", "Peach"];
+  "Rose", "Lavender", "Sage", "Sky", "Peach", "Evergreen"];
 export const supportedGames = (display) => games.filter(({id}) => display === "tft" || !["game-boy", "snes"].includes(id));
 
 export function bundleFor(display, selected) {

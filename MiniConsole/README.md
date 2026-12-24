@@ -731,3 +731,10 @@ Tetris colors, and blue-clothed Sokoban player, amber crates, green filled
 crates, blue targets and colored stone walls. Invaders remains black.
 
 music-controls-validation/ records builds, tests, frame previews and upload.
+
+### Evergreen menu theme (v4.7.1)
+
+Select **Evergreen** in Settings → Appearance for a deep green background,
+red accents and warm cream text with the usual gold highlights. It saves like
+the other themes and also appears in the web installer's theme list and presets.
+Existing preset IDs and custom palettes are preserved.

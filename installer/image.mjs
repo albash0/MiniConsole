@@ -1,4 +1,4 @@
-import { cleanPreset, games, supportedGames, themes } from "./presets.mjs";
+import { cleanPreset, games, supportedGames, themes } from "./presets.mjs?v=4.7.1";
 
 export const PRESET_MARKER = new TextEncoder().encode("MCPRESETv1::DATA");
 export const bytesToHex = (bytes) => Array.from(bytes, (v) => v.toString(16).padStart(2, "0")).join("");

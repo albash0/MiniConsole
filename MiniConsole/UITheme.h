@@ -6,7 +6,7 @@ namespace UITheme {
 enum Role : uint8_t { BACKGROUND, PANEL, ACCENT, TEXT, ROLE_COUNT };
 // Custom has a permanent ID, allowing more presets without renaming saved
 // custom palettes. Version 1 used ID 6 for Custom; decode migrates that ID.
-constexpr uint8_t PRESET_COUNT=11, CUSTOM=255;
+constexpr uint8_t PRESET_COUNT=12, CUSTOM=255;
 constexpr size_t RECORD_SIZE=16;
 constexpr uint16_t rgb(uint8_t r,uint8_t g,uint8_t b) {
   return uint16_t((uint16_t(r>>3)<<11)|(uint16_t(g>>2)<<5)|(b>>3));
@@ -27,13 +27,14 @@ inline Palette preset(uint8_t i) {
     {rgb(238,233,248),rgb(250,247,255),rgb(139,117,174),rgb(59,52,80)}, // Lavender.
     {rgb(229,241,232),rgb(245,250,245),rgb(108,146,123),rgb(48,70,56)}, // Sage.
     {rgb(229,240,250),rgb(245,250,255),rgb(107,145,179),rgb(48,69,90)}, // Sky.
-    {rgb(249,234,221),rgb(255,248,241),rgb(191,136,105),rgb(83,62,51)}  // Peach.
+    {rgb(249,234,221),rgb(255,248,241),rgb(191,136,105),rgb(83,62,51)}, // Peach.
+    {rgb(9,29,24),rgb(18,55,39),rgb(239,111,112),rgb(255,241,211)}    // Evergreen.
   };
   if(i>=PRESET_COUNT)i=0;
   Palette p={{colors[i][0],colors[i][1],colors[i][2],colors[i][3]},i};return p;
 }
 inline const char *name(uint8_t i) {
-  static const char *const names[]={"Cyan","Amber","Violet","Mint","Mono","Light","Rose","Lavender","Sage","Sky","Peach"};
+  static const char *const names[]={"Cyan","Amber","Violet","Mint","Mono","Light","Rose","Lavender","Sage","Sky","Peach","Evergreen"};
   return i==CUSTOM?"Custom":names[i<PRESET_COUNT?i:0];
 }
 inline bool equal(const Palette &a,const Palette &b) {

@@ -1,6 +1,6 @@
-import { bundleFor, cleanPreset, encodePresets, readPresets, supportedGames, themes } from "./presets.mjs";
-import { personalizeImage } from "./image.mjs";
-import { checkedFile, flashConsole } from "./flash.mjs";
+import { bundleFor, cleanPreset, encodePresets, readPresets, supportedGames, themes } from "./presets.mjs?v=4.7.1";
+import { personalizeImage } from "./image.mjs?v=4.7.1";
+import { checkedFile, flashConsole } from "./flash.mjs?v=4.7.1";
 
 const el = (id) => document.getElementById(id);
 const ui = {
