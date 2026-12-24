@@ -3,6 +3,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -12,16 +13,9 @@ ROOT = Path(__file__).resolve().parent.parent
 SOURCE = ROOT / "installer"
 DEFAULT_OUTPUT = SOURCE / "dist"
 MARKER = b"MCPRESETv1::DATA" + bytes(20)
-DOOM_URL = "https://raw.githubusercontent.com/aedile/DIABLITO/8602f28e31e9c35c7b6198f5235543cea9a53588/build-artifacts/doom1.whd"
-DOOM_SHA = "1b3d0335b283e6132679291bf8ba026a16ef5442c3b97c00657a84e69d8100b4"
-
 BUNDLES = [
-    ("tft-full", "Full", "tft", True, True),
-    ("tft-doom", "Doom + Arcade", "tft", True, False),
-    ("tft-gameboy", "Game Boy + Arcade", "tft", False, True),
-    ("tft-arcade", "Arcade + Multiplayer", "tft", False, False),
-    ("oled-full", "Full", "oled", True, False),
-    ("oled-arcade", "Arcade + Multiplayer", "oled", False, False),
+    ("tft-full", "TFT library", "tft", True),
+    ("oled-full", "OLED library", "oled", False),
 ]
 
 def factory_capacity():
@@ -50,7 +44,7 @@ def install_file(source, dest):
     shutil.copyfile(source, dest)
     return dest
 
-def package(builds, output, boot_app, doom_md5):
+def package(builds, output, boot_app):
     output.mkdir(parents=True, exist_ok=True)
     for name in ("index.html", "style.css", "app.mjs", "image.mjs", "flash.mjs", "presets.mjs", "presets.json"):
         install_file(SOURCE / name, output / name)
@@ -58,26 +52,26 @@ def package(builds, output, boot_app, doom_md5):
     common = output / "firmware/common"
     table = install_file(builds / "tft-full" / "MiniConsole.ino.partitions.bin", common / "partitions.bin")
     ota = install_file(boot_app, common / "boot_app0.bin")
-    catalog = {"version": 1, "appCapacity": app_size, "partitions": entry(table, output, "Partition table"),
-               "bootApp": entry(ota, output, "Boot app data"), "bundles": {},
-               "doomAsset": {"path": DOOM_URL, "bytes": 2073676, "sha256": DOOM_SHA,
-                             "md5": doom_md5, "label": "Doom shareware data"}}
+    version = re.search(r'FIRMWARE_VERSION\[\] = "([^"]+)"', (ROOT / "MiniConsole/MiniConsole.ino").read_text()).group(1)
+    catalog = {"version": 1, "firmwareVersion": version, "appCapacity": app_size, "partitions": entry(table, output, "Partition table"),
+               "bootApp": entry(ota, output, "Boot app data"), "bundles": {}}
+
     reference = table.read_bytes()
     if len(reference) != 3072 or ota.stat().st_size != 8192:
         raise SystemExit("Unexpected first-install file size")
-    for slug, title, screen, doom, gb in BUNDLES:
+    for slug, title, screen, gb in BUNDLES:
         folder = builds / slug
         if (folder / "MiniConsole.ino.partitions.bin").read_bytes() != reference:
             raise SystemExit(f"{slug}: partition layout differs")
         app = folder / "MiniConsole.ino.bin"
         data = app.read_bytes()
-        if len(data) > app_size or data.count(MARKER) != 1:
+        if len(data) > app_size or data.count(MARKER) != 1 or version.encode() not in data:
             raise SystemExit(f"{slug}: app size or preset slot failed validation")
         dest = output / "firmware" / slug
         boot = install_file(folder / "MiniConsole.ino.bootloader.bin", dest / "bootloader.bin")
         binary = install_file(app, dest / "app.bin")
         catalog["bundles"][slug] = {
-            "title": title, "display": screen, "doom": doom, "gameBoy": gb,
+            "title": title, "display": screen, "snes": screen == "tft", "gameBoy": gb,
             "app": entry(binary, output, "Application image"),
             "bootloader": entry(boot, output, "Bootloader"),
         }
@@ -92,14 +86,12 @@ def main():
     parser.add_argument("--boot-app", type=Path, default=arduino_data() / "packages/esp32/hardware/esp32/3.3.8/tools/partitions/boot_app0.bin")
     args = parser.parse_args()
     if not args.from_builds:
-        for slug, _, screen, doom, gb in BUNDLES:
-            flags = ([] if doom else ["--without-doom"]) + ([] if gb else ["--without-game-boy"])
+        for slug, _, screen, gb in BUNDLES:
+            flags = ["--without-doom"] + ([] if gb else ["--without-game-boy"])
             subprocess.run([sys.executable, str(ROOT / "MiniConsole/tools/build_doom.py"),
                             "--display", screen, "--build-dir", str(args.build_root / slug), *flags],
                            cwd=ROOT, check=True)
-    # The source repository links to, rather than hosting, the shareware asset.
-    # This digest checks whether its existing copy in the dedicated WAD partition needs updating.
-    package(args.build_root, args.output, args.boot_app, "91e1394b1e90cbbc09f56e9dcc034db3")
+    package(args.build_root, args.output, args.boot_app)
     print(args.output.resolve())
 
 if __name__ == "__main__":

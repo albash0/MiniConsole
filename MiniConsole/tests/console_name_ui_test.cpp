@@ -80,18 +80,11 @@ int main() {
 
   setup();
   assert(!strcmp(consoleName, "Neo-4"));
-  openCrown();
-  event(A);
-  assert(!crownChoosing && !strcmp(crown.seats[0].name, "Neo-4"));
-  uint8_t packet[PocketCrown::PACKET_SIZE];
-  crown.write(packet);
-  assert(!strcmp(reinterpret_cast<const char *>(packet + PocketCrown::ROSTER + 4), "Neo-4"));
-  closeCrown();
 
-  char bad[PocketCrown::NAME_SIZE];
+  char bad[ConsoleIdentity::NAME_SIZE];
   memset(bad, 'A', sizeof(bad));
   prefs.putBytes(CONSOLE_NAME_KEY, bad, sizeof(bad));
   setup();
   assert(!strcmp(consoleName, defaultConsoleName));
-  puts("Console name: keyboard, bounds, cancel, failed save, reboot, default fallback, and wireless roster passed.");
+  puts("Console name: keyboard, bounds, cancel, failed save, reboot, and default fallback passed.");
 }

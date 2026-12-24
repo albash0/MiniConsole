@@ -24,10 +24,10 @@ void lobby(uint32_t now){
   TFTUI::footer("A: OPEN     B: LIBRARY");return;
  }
  person(48,40,0,partners.link.host,now,false);person(184,40,1,!partners.link.host,now,false);
- char b[32];snprintf(b,sizeof(b),"ROOM %04u",unsigned(partners.link.session%10000));center(53,partners.link.session?b:"Searching...",TFTUI::ACCENT,&FreeSansBold12pt7b);
- if(partners.link.phase==BlockBattle::COUNTDOWN){uint32_t left=int32_t(partners.link.deadline-now)>0?partners.link.deadline-now:0;snprintf(b,sizeof(b),"Starting in %lu",(unsigned long)((left+999)/1000));center(83,b,TFTUI::GREEN);center(106,"A: jump   B: push   UP: pause",TFTUI::MUTED,nullptr);}
- else {center(79,partners.link.paired?"Partner connected":"Waiting for partner",TFTUI::TEXT);snprintf(b,sizeof(b),"YOU: %s    THEM: %s",partners.link.ready?"READY":"WAIT",partners.link.peerReady?"READY":"WAIT");center(103,b,TFTUI::MUTED,nullptr);}
- TFTUI::footer("A: READY     B: BACK");
+ char b[32];snprintf(b,sizeof(b),"ROOM %04u",unsigned(partners.link.room%10000));center(53,partners.link.room?b:"Searching...",TFTUI::ACCENT,&FreeSansBold12pt7b);
+ if(partners.link.phase==ConsoleRoom::Countdown){uint32_t left=int32_t(partners.link.deadline-now)>0?partners.link.deadline-now:0;snprintf(b,sizeof(b),"Starting in %lu",(unsigned long)((left+999)/1000));center(83,b,TFTUI::GREEN);center(106,"A: jump   B: push   UP: pause",TFTUI::MUTED,nullptr);}
+ else {center(79,partners.paired()?partners.link.seats[1-partners.local()].name:"Waiting for partner",TFTUI::TEXT);snprintf(b,sizeof(b),"YOU: %s    THEM: %s",(partners.link.ready&(1<<partners.local()))?"READY":"WAIT",(partners.link.ready&(1<<(1-partners.local())))?"READY":"WAIT");center(103,b,TFTUI::MUTED,nullptr);}
+ TFTUI::footer(partners.link.host?"A: START WHEN READY     B: BACK":"A: READY     B: BACK");
 }
 bool render(uint32_t now){
  if(screen!=PARTNERS_ROOM)return false;
@@ -44,9 +44,9 @@ bool render(uint32_t now){
   else if(t==PLATE){bool on=g.pressure(x,y);c().fillRoundRect(px,py+(on?11:9),12,on?1:3,1,on?TFTUI::GREEN:GOLD);}
   else if(t==GATE){if(g.gate){c().drawPixel(px+3,py,TFTUI::MUTED);c().drawPixel(px+8,py+6,TFTUI::MUTED);}else{for(int i=2;i<12;i+=4)c().fillRect(px+i,py,2,12,GOLD);c().drawFastHLine(px,py,12,GOLD);}}
  }
- uint32_t mix=now-partners.interpolationAt;if(mix>33)mix=33;
- for(int i=0;i<g.crateCount;++i){int x=(prev.crates[i].x+(g.crates[i].x-prev.crates[i].x)*int(mix)/33)/FP,y=23+(prev.crates[i].y+(g.crates[i].y-prev.crates[i].y)*int(mix)/33)/FP;c().fillRoundRect(x,y,12,12,2,GOLD);c().drawRect(x+2,y+2,8,8,0x9B20);c().drawLine(x+3,y+3,x+8,y+8,0x9B20);c().drawLine(x+8,y+3,x+3,y+8,0x9B20);}
- for(int i=0;i<2;++i){int x=(prev.players[i].x+(g.players[i].x-prev.players[i].x)*int(mix)/33)/FP,y=23+(prev.players[i].y+(g.players[i].y-prev.players[i].y)*int(mix)/33)/FP;person(x,y,i,i==partners.local(),g.ticks,g.players[i].vx!=0);}
+ const int interval=partners.link.host?33:80;uint32_t mix=now-partners.interpolationAt;if(mix>uint32_t(interval))mix=interval;
+ for(int i=0;i<g.crateCount;++i){int x=(prev.crates[i].x+(g.crates[i].x-prev.crates[i].x)*int(mix)/interval)/FP,y=23+(prev.crates[i].y+(g.crates[i].y-prev.crates[i].y)*int(mix)/interval)/FP;c().fillRoundRect(x,y,12,12,2,GOLD);c().drawRect(x+2,y+2,8,8,0x9B20);c().drawLine(x+3,y+3,x+8,y+8,0x9B20);c().drawLine(x+8,y+3,x+3,y+8,0x9B20);}
+ for(int i=0;i<2;++i){int x=(prev.players[i].x+(g.players[i].x-prev.players[i].x)*int(mix)/interval)/FP,y=23+(prev.players[i].y+(g.players[i].y-prev.players[i].y)*int(mix)/interval)/FP;person(x,y,i,i==partners.local(),g.ticks,g.players[i].vx!=0);}
  if(partners.disconnected(now))overlay("LINK LOST","Partner disconnected","B: library");
  else if(partnersClosing)overlay("SEE YOU!","Returning to library","");
  else if(partners.stalled(now))overlay("RECONNECTING","Both games are frozen","Keep consoles nearby");

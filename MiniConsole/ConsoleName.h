@@ -1,18 +1,19 @@
 #pragma once
+#include "ConsoleIdentity.h"
 
 #ifdef MINICONSOLE_NAME_BYTES
-constexpr char defaultConsoleName[PocketCrown::NAME_SIZE] = {MINICONSOLE_NAME_BYTES};
+constexpr char defaultConsoleName[ConsoleIdentity::NAME_SIZE] = {MINICONSOLE_NAME_BYTES};
 #else
-constexpr char defaultConsoleName[PocketCrown::NAME_SIZE] = "Console";
+constexpr char defaultConsoleName[ConsoleIdentity::NAME_SIZE] = "Console";
 #endif
 
 constexpr char CONSOLE_NAME_KEY[] = "consoleName";
-char consoleName[PocketCrown::NAME_SIZE];
+char consoleName[ConsoleIdentity::NAME_SIZE];
 struct ConsoleNameEditor {
   static constexpr int COLS = 10, ROWS = 4;
   static constexpr char KEYS[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 -_~";
   enum Notice : uint8_t { Normal, Full, Empty, SaveFailed };
-  char draft[PocketCrown::NAME_SIZE]{};
+  char draft[ConsoleIdentity::NAME_SIZE]{};
   uint8_t length = 0, col = 0, row = 0;
   bool lower = false, backPending = false;
   Notice notice = Normal;
@@ -40,7 +41,7 @@ void loadConsoleName() {
   char saved[sizeof(consoleName)];
   if (storageReady && prefs.getBytesLength(CONSOLE_NAME_KEY) == sizeof(saved) &&
       prefs.getBytes(CONSOLE_NAME_KEY, saved, sizeof(saved)) == sizeof(saved) &&
-      saved[0] != ' ' && PocketCrown::validName(saved)) {
+      saved[0] != ' ' && ConsoleIdentity::validName(saved)) {
     memcpy(consoleName, saved, sizeof(consoleName));
   }
 }

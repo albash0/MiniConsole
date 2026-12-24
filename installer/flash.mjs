@@ -1,11 +1,11 @@
 import { bytesToHex, equalBytes, personalizeImage, sha256 } from "./image.mjs";
 
-const PARTITIONS = 0x8000, APP = 0x10000, DOOM = 0x1e0000;
+const PARTITIONS = 0x8000, APP = 0x10000;
 const browserLibrary = "https://unpkg.com/esptool-js@0.7.1/bundle.js";
 const flashHashLibrary = "https://unpkg.com/hash-wasm@4.12.0/dist/index.esm.js";
 
 export async function checkedFile(entry) {
-  const response = await fetch(entry.path);
+  const response = await fetch(entry.path, {cache:"no-cache"});
   if (!response.ok) throw new Error("Could not download " + (entry.label || entry.path) + ".");
   const data = new Uint8Array(await response.arrayBuffer());
   if (data.length !== entry.bytes || bytesToHex(await sha256(data)) !== entry.sha256)
@@ -32,15 +32,7 @@ export async function planFlash(loader, catalog, bundle, preset, mode, confirmLa
       { address: PARTITIONS, data: table }, { address: 0xe000, data: await readFile(catalog.bootApp) });
   }
   files.push({ address: APP, data: app });
-  if (bundle.doom) {
-    // Leave existing verified shareware bytes in place when updating.
-    const current = mode === "update" && compatible ?
-      await loader.flashMd5sum(DOOM, catalog.doomAsset.bytes) : "";
-    if (current?.toLowerCase() !== catalog.doomAsset.md5) {
-      const data = await readFile(catalog.doomAsset);
-      files.push({ address: DOOM, data });
-    }
-  }
+
   return files;
 }
 

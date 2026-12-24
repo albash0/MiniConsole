@@ -13,16 +13,18 @@ python3 MiniConsole/tools/build_doom.py --display tft
 
 The repository vendors Adafruit GFX/BusIO for the host tests and the **full adapted DIABLITO library** under `libraries/DiablitoOLED`; the builder explicitly uses these local libraries. `ARDUINO_CLI` and `ESPTOOL` can override executable locations. The Arduino IDE's bundled CLI is detected on macOS when a CLI is not on PATH.
 
-For a first installation, Doom also needs its separate compressed shareware game data. The source repository does not bundle copyrighted game assets. `--fetch-assets` downloads the upstream asset at a pinned commit and checks its length and SHA-256 **before** writing it. The asset retains its upstream shareware terms. Review [third-party notices](../THIRD_PARTY.md).
+Current builds replace Doom with SNES on TFT. They do not require Doom game
+data. The web installer supports both first-time installation and application
+updates while preserving the existing MiniConsole partition layout.
 
 ```sh
-# Replace PORT with the serial port reported by arduino-cli board list.
-python3 MiniConsole/tools/build_doom.py --display tft --port PORT --assets --fetch-assets
-# Later updates only need the application:
 python3 MiniConsole/tools/build_doom.py --display tft --port PORT
+python3 MiniConsole/tools/build_doom.py --display oled --port PORT
 ```
 
-You can provide the exact supported asset using `--asset-file PATH` instead of downloading it. Board settings: ESP32S3 Dev Module, 4 MB DIO flash, USB hardware CDC, **QSPI PSRAM enabled**. The custom partition table preserves NVS and assigns separate Doom-data and native-save partitions. Back up your device before changing its partition layout.
+Board settings: ESP32-S3 Dev Module, 4 MB DIO flash, USB hardware CDC, QSPI PSRAM
+enabled. Game ROMs are supplied by the user through the console's local upload
+page. See [current firmware features](../MiniConsole/README.md).
 
 
 [Back to project overview](../README.md).

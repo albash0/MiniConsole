@@ -15,7 +15,9 @@ int main(){
  assert(j.clear(4)==0&&j.pending==2);assert(j.clear(3)==0&&j.pending==0);assert(j.clear(2)==1);
  auto unrelated=later;unrelated.session++;unrelated.sequence++;assert(!j.receive(hm,unrelated,3161));
  j.paused=true;h.receive(jm,j.packet(3200),3210);assert(h.frozen(3210));j.paused=false;h.receive(jm,j.packet(3300),3310);assert(!h.frozen(3310));
- assert(h.stale(5000)&&h.frozen(5000));h.tick(12000);assert(h.outcome==LINK_LOST&&h.phase==ENDED);
+ assert(h.stale(5000)&&h.frozen(5000));h.tick(12000);assert(h.phase==RUNNING);
+ assert(h.receive(jm,j.packet(12010),12010)&&!h.frozen(12010));
+ h.tick(12010+MultiplayerTiming::RECONNECT_MS);assert(h.outcome==LINK_LOST&&h.phase==ENDED);
  // Topout and simultaneous topout are explicit, retransmittable state.
  j.topOut(3400);j.tick(4100);assert(j.outcome==LOSS);auto p=j.packet(4110);Match winner;winner.open(true,123,999,0);winner.paired=true;memcpy(winner.peer,jm,6);winner.peerNonce=456;winner.phase=RUNNING;
  assert(winner.receive(jm,p,4120)&&winner.outcome==WIN);

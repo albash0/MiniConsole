@@ -56,7 +56,8 @@ if args.door_debug: cflags += " -DMINICONSOLE_DOOR_DIAGNOSTICS=1"
 if args.without_doom: cflags += " -DMINICONSOLE_NO_DOOM=1"
 # Keep the dedicated radio diagnostics within the application partition.
 if args.without_game_boy or args.crown_bench: cflags += " -DMINICONSOLE_NO_GAME_BOY=1"
-cppflags = cflags + " -Wno-narrowing -Wno-register"
+cflags += " -DRIGHTSHIFT_IS_SAR -DFAST_LSB_WORD_ACCESS -DNO_ZERO_LUT"
+cppflags = cflags + " -flto -Wno-narrowing -Wno-register"
 if args.bench or args.crown_bench:
     cppflags += " -DMINICONSOLE_USB_BENCH=1"
 if args.crown_bench:
@@ -65,6 +66,7 @@ if args.name is not None:
     cppflags += " -DMINICONSOLE_NAME_BYTES=" + ",".join(str(code) for code in args.name.encode("ascii") + b"\0")
 subprocess.run([cli, "compile", "--fqbn", fqbn, "--libraries", str(workspace / "libraries"), "--build-property", "compiler.c.extra_flags=" + cflags,
                 "--build-property", "compiler.cpp.extra_flags=" + cppflags,
+                "--build-property", "compiler.c.elf.extra_flags=-flto",
                 "--build-property", f"upload.maximum_size={factory_capacity}",
                 "--build-path", str(args.build_dir), str(sketch)], check=True, cwd=workspace)
 binary = args.build_dir / "MiniConsole.ino.bin"

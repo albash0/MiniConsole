@@ -9,50 +9,139 @@
 #include <freertos/FreeRTOS.h>
 #include <freertos/portmacro.h>
 #endif
-// Callbacks only copy validated-size bytes to a bounded mailbox. All game,
-// peer-management, display and sound work happens on the Arduino loop.
-namespace BattleRadio {
-constexpr int MAX_PACKET=128;
-struct Message{uint8_t mac[6],data[MAX_PACKET];uint8_t length=0;};
-inline bool running=false;
-#ifndef MINICONSOLE_HOST_TEST
-inline portMUX_TYPE mux=portMUX_INITIALIZER_UNLOCKED;
-inline uint32_t received=0;
-inline Message queue[8];inline uint8_t head=0,count=0;
-inline const uint8_t broadcast[6]={255,255,255,255,255,255};
-inline void receive(const esp_now_recv_info_t *info,const uint8_t *data,int length){
- if(!info||!data||(length!=BlockBattle::PACKET_SIZE&&length!=MAX_PACKET))return;
- portENTER_CRITICAL(&mux);++received;if(running&&count<8){auto &m=queue[(head+count)%8];memcpy(m.mac,info->src_addr,6);memcpy(m.data,data,length);m.length=length;++count;}portEXIT_CRITICAL(&mux);
-}
-inline bool peer(const uint8_t *mac){if(esp_now_is_peer_exist(mac))return true;esp_now_peer_info_t p{};memcpy(p.peer_addr,mac,6);p.channel=6;p.ifidx=WIFI_IF_STA;p.encrypt=false;return esp_now_add_peer(&p)==ESP_OK;}
-inline void stop(){if(!running)return;esp_now_unregister_recv_cb();esp_now_deinit();esp_wifi_stop();esp_wifi_deinit();portENTER_CRITICAL(&mux);running=false;head=count=0;portEXIT_CRITICAL(&mux);}
-inline bool begin(){
- if(running)return true;
- esp_err_t e=esp_netif_init();if(e!=ESP_OK&&e!=ESP_ERR_INVALID_STATE)return false;
- e=esp_event_loop_create_default();if(e!=ESP_OK&&e!=ESP_ERR_INVALID_STATE)return false;
- wifi_init_config_t cfg=WIFI_INIT_CONFIG_DEFAULT();cfg.static_rx_buf_num=4;cfg.dynamic_rx_buf_num=8;
- if(esp_wifi_init(&cfg)!=ESP_OK)return false;
- if(esp_wifi_set_storage(WIFI_STORAGE_RAM)!=ESP_OK||esp_wifi_set_mode(WIFI_MODE_STA)!=ESP_OK||esp_wifi_start()!=ESP_OK){esp_wifi_deinit();return false;}
- esp_wifi_set_ps(WIFI_PS_NONE);
- // Moderate output avoids overdriving the tiny SuperMini antenna at close range.
- esp_wifi_set_max_tx_power(44); // quarter-dBm units: 11 dBm
 
- if(esp_wifi_set_channel(6,WIFI_SECOND_CHAN_NONE)!=ESP_OK||esp_now_init()!=ESP_OK){esp_wifi_stop();esp_wifi_deinit();return false;}
- running=true;
- if(!peer(broadcast)||esp_now_register_recv_cb(receive)!=ESP_OK){stop();return false;}
- uint8_t mac[6];esp_read_mac(mac,ESP_MAC_WIFI_STA);Serial.printf("Battle radio ready ch6 MAC=%02X:%02X:%02X:%02X:%02X:%02X heap=%u\n",mac[0],mac[1],mac[2],mac[3],mac[4],mac[5],ESP.getFreeHeap());return true;
+// Callbacks copy packets only. Peer management, games, and rendering run on the loop.
+namespace BattleRadio {
+constexpr uint8_t MAX_PACKET = 160;
+struct Message { uint8_t mac[6], data[MAX_PACKET], length = 0; };
+inline bool running = false;
+#ifndef MINICONSOLE_HOST_TEST
+constexpr uint8_t CHANNEL = 6, QUEUE_SIZE = 16;
+constexpr int8_t TX_POWER = 72;  // Quarter-dBm units, subject to the driver's country limit.
+inline portMUX_TYPE mux = portMUX_INITIALIZER_UNLOCKED;
+inline Message queue[QUEUE_SIZE];
+inline uint8_t head = 0, count = 0, receiveLength = 0;
+inline bool sending = false;
+inline const uint8_t broadcast[6] = {255, 255, 255, 255, 255, 255};
+
+inline void receive(const esp_now_recv_info_t *info, const uint8_t *data, int length) {
+  if (!info || !info->src_addr || !data) return;
+  portENTER_CRITICAL(&mux);
+  if (running && length == receiveLength) {
+    if (count == QUEUE_SIZE) { head = (head + 1) % QUEUE_SIZE; --count; }
+    Message &message = queue[(head + count) % QUEUE_SIZE];
+    memcpy(message.mac, info->src_addr, 6);
+    memcpy(message.data, data, length);
+    message.length = length;
+    ++count;
+  }
+  portEXIT_CRITICAL(&mux);
 }
-inline bool poll(Message &m){portENTER_CRITICAL(&mux);bool ok=count;if(ok){m=queue[head];head=(head+1)%8;--count;}portEXIT_CRITICAL(&mux);return ok;}
-inline bool sendRaw(const uint8_t *mac,const uint8_t *data,int length){
- if(!running||length<1||length>MAX_PACKET)return false;const uint8_t *dest=mac?mac:broadcast;
- if(!peer(dest))return false;return esp_now_send(dest,data,length)==ESP_OK;
+
+inline void sent(const esp_now_send_info_t *, esp_now_send_status_t) {
+  portENTER_CRITICAL(&mux);
+  sending = false;
+  portEXIT_CRITICAL(&mux);
 }
-inline bool send(const uint8_t *mac,const BlockBattle::Packet &p){uint8_t data[BlockBattle::PACKET_SIZE];BlockBattle::encode(p,data);return sendRaw(mac,data,sizeof(data));}
+
+inline bool peer(const uint8_t *mac) {
+  if (esp_now_is_peer_exist(mac)) return true;
+  esp_now_peer_info_t info{};
+  memcpy(info.peer_addr, mac, 6);
+  info.channel = CHANNEL;
+  info.ifidx = WIFI_IF_STA;
+  if (esp_now_add_peer(&info) != ESP_OK) return false;
+  esp_now_rate_config_t rate{};
+  rate.phymode = WIFI_PHY_MODE_11B;
+  rate.rate = WIFI_PHY_RATE_1M_L;
+  // Use the driver's default if it rejects the per-peer rate configuration.
+  esp_now_set_peer_rate_config(mac, &rate);
+  return true;
+}
+
+inline void stop() {
+  if (!running) return;
+  portENTER_CRITICAL(&mux);
+  running = false;
+  sending = false;
+  head = count = 0;
+  portEXIT_CRITICAL(&mux);
+  esp_now_unregister_send_cb();
+  esp_now_unregister_recv_cb();
+  esp_now_deinit();
+  esp_wifi_stop();
+  esp_wifi_deinit();
+}
+
+inline bool begin(uint8_t length = BlockBattle::PACKET_SIZE, bool announce = true) {
+  if (!length || length > MAX_PACKET) return false;
+  if (running && receiveLength == length) return true;
+  stop();
+  esp_err_t err = esp_netif_init();
+  if (err != ESP_OK && err != ESP_ERR_INVALID_STATE) return false;
+  err = esp_event_loop_create_default();
+  if (err != ESP_OK && err != ESP_ERR_INVALID_STATE) return false;
+  wifi_init_config_t config = WIFI_INIT_CONFIG_DEFAULT();
+  config.static_rx_buf_num = 8;
+  config.dynamic_rx_buf_num = 16;
+  if (esp_wifi_init(&config) != ESP_OK) return false;
+  if (esp_wifi_set_storage(WIFI_STORAGE_RAM) != ESP_OK || esp_wifi_set_mode(WIFI_MODE_STA) != ESP_OK ||
+      esp_wifi_start() != ESP_OK) { esp_wifi_deinit(); return false; }
+  esp_wifi_set_ps(WIFI_PS_NONE);
+  esp_wifi_set_max_tx_power(TX_POWER);
+  if (esp_wifi_set_channel(CHANNEL, WIFI_SECOND_CHAN_NONE) != ESP_OK || esp_now_init() != ESP_OK) {
+    esp_wifi_stop();
+    esp_wifi_deinit();
+    return false;
+  }
+  portENTER_CRITICAL(&mux);
+  receiveLength = length;
+  running = true;
+  portEXIT_CRITICAL(&mux);
+  if (!peer(broadcast) || esp_now_register_recv_cb(receive) != ESP_OK || esp_now_register_send_cb(sent) != ESP_OK) {
+    stop();
+    return false;
+  }
+  int8_t power = 0;
+  esp_wifi_get_max_tx_power(&power);
+  if (announce) Serial.printf("ESP-NOW ready ch%u maxTx=%d quarter-dBm heap=%u\n", CHANNEL, power, ESP.getFreeHeap());
+  return true;
+}
+
+inline bool poll(Message &message) {
+  portENTER_CRITICAL(&mux);
+  const bool found = count != 0;
+  if (found) { message = queue[head]; head = (head + 1) % QUEUE_SIZE; --count; }
+  portEXIT_CRITICAL(&mux);
+  return found;
+}
+
+inline bool sendRaw(const uint8_t *mac, const uint8_t *data, int length) {
+  if (!running || length != receiveLength) return false;
+  const uint8_t *destination = mac ? mac : broadcast;
+  if (!peer(destination)) return false;
+  portENTER_CRITICAL(&mux);
+  const bool available = !sending;
+  if (available) sending = true;
+  portEXIT_CRITICAL(&mux);
+  if (!available) return false;
+  if (esp_now_send(destination, data, length) == ESP_OK) return true;
+  portENTER_CRITICAL(&mux);
+  sending = false;
+  portEXIT_CRITICAL(&mux);
+  return false;
+}
+
+inline bool send(const uint8_t *mac, const BlockBattle::Packet &packet) {
+  uint8_t data[BlockBattle::PACKET_SIZE];
+  BlockBattle::encode(packet, data);
+  return sendRaw(mac, data, sizeof(data));
+}
 #else
-inline bool begin(){running=true;return true;}
-inline void stop(){running=false;}
-inline bool poll(Message &){return false;}
-inline bool send(const uint8_t *,const BlockBattle::Packet &){return running;}
-inline bool sendRaw(const uint8_t *,const uint8_t *,int){return running;}
+inline bool begin(uint8_t = BlockBattle::PACKET_SIZE, bool = true) { running = true; return true; }
+inline void stop() { running = false; }
+inline bool poll(Message &) { return false; }
+inline bool send(const uint8_t *, const BlockBattle::Packet &) { return running; }
+inline bool sendRaw(const uint8_t *, const uint8_t *, int) { return running; }
 #endif
 }

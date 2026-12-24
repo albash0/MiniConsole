@@ -22,6 +22,10 @@ static int pinLevels[49];
 inline void pinMode(int pin,int){pinLevels[pin]=1;}
 inline int digitalRead(int pin){return pinLevels[pin];}
 inline void digitalWrite(int pin,int level){pinLevels[pin]=level;}
+inline uint8_t rgbPin=0, rgbRed=0, rgbGreen=0, rgbBlue=0;
+inline void rgbLedWrite(uint8_t pin,uint8_t red,uint8_t green,uint8_t blue){
+  rgbPin=pin;rgbRed=red;rgbGreen=green;rgbBlue=blue;
+}
 inline uint16_t piezoHz=0;
 inline bool piezoPWM=false,piezoAttachFailure=false;
 inline bool ledcAttach(uint8_t pin,uint32_t,uint8_t){if(piezoAttachFailure)return false;piezoPWM=true;pinLevels[pin]=LOW;return true;}

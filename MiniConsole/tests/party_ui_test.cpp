@@ -34,9 +34,11 @@ int main(int argc, char **argv) {
   // Keep a real game checkpoint and all drink state while trying party games.
   menuItem = SNAKE; startGame(now); tap(A); assert(screen == PAUSED && pauseSaved);
   assert(saveGoingOut(true, 12) && saveDrinkGoal(4));
+  auto pausedRun = Preferences::flash.at("miniconsole/suspend");
+  changeScreen(DRINK_COUNTER); tick(); assert(libraryPages() == GAME_COUNT+PARTY_COUNT+1);
+  assert(bootResumeGame == NO_BOOT_RESUME && Preferences::flash.at("miniconsole/suspend") == pausedRun);
   auto flashBefore = Preferences::flash;
   uint32_t writes = Preferences::blobWrites;
-  changeScreen(DRINK_COUNTER); tick(); assert(libraryPages() == GAME_COUNT+PARTY_COUNT+1);
   for (int i = 1; i <= GAME_COUNT+PARTY_COUNT+1; ++i) {
     tap(RIGHT);
     if (i <= 3) assert(screen == PARTY_LIBRARY && partyItem == i - 1);

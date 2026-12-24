@@ -10,14 +10,15 @@ void handlePartnersInput(uint32_t now){
   if(buttons[LEFT].pressed||buttons[RIGHT].pressed)partnersHost=!partnersHost;
   if(buttons[UP].pressed)partnersLevel=(partnersLevel+partnersUnlocked)%(partnersUnlocked+1);
   if(buttons[DOWN].pressed)partnersLevel=(partnersLevel+1)%(partnersUnlocked+1);
-  if(buttons[A].pressed){partnersError=!BattleRadio::begin();if(!partnersError){partners.open(partnersHost,esp_random(),esp_random(),now,partnersLevel);partnersChoosing=false;partnersSentAt=now-100;}}
+  if(buttons[A].pressed){partnersError=!BattleRadio::begin(PACKET_SIZE);if(!partnersError){partners.open(partnersHost,esp_random(),esp_random(),now,partnersLevel,consoleName);partnersChoosing=false;partnersSentAt=now-100;}}
   return;
  }
- if(partners.link.phase==BlockBattle::LOBBY||partners.link.phase==BlockBattle::SEEK){
-  if(buttons[B].pressed){closePartners();return;}
-  if(buttons[A].pressed&&partners.link.paired)partners.link.ready=!partners.link.ready;
+ if(partners.link.phase==ConsoleRoom::Lobby||partners.link.phase==ConsoleRoom::Countdown){
+  if(buttons[B].pressed){partners.link.leaving=true;if(partners.link.host)partners.link.phase=ConsoleRoom::Closed;partnersClosing=true;partnersClosingAt=now;return;}
+  if(buttons[A].pressed)partners.link.action(now);
   return;
  }
+ if(partnersClosing)return;
  if(partners.disconnected(now)){if(buttons[B].pressed)closePartners();return;}
  if(!partners.started)return;
  Input &in=partners.inputs[partners.local()];
@@ -30,8 +31,8 @@ void handlePartnersInput(uint32_t now){
 void servicePartners(uint32_t now){
  if(screen!=PARTNERS_ROOM||partnersChoosing)return;
  auto oldStage=partners.game.stage;bool oldKey=partners.game.key,oldGate=partners.game.gate,oldPause=partners.paused();uint8_t oldLevel=partners.game.level;
- BattleRadio::Message message;while(BattleRadio::poll(message)){PocketPartners::Packet p;if(PocketPartners::decode(message.data,message.length,p))partners.receive(message.mac,p,now);}
- partners.update(now);
+ BattleRadio::Message message;while(BattleRadio::poll(message))if(!partnersClosing)partners.receive(message.mac,message.data,message.length,now);
+ if(!partnersClosing)partners.update(now);
  if(partners.started){
   if(partners.game.stage==PocketPartners::CLEARED||partners.game.stage==PocketPartners::COMPLETE){
    uint8_t unlocked=partners.game.level+1;if(unlocked>=PocketPartners::LEVELS)unlocked=PocketPartners::LEVELS-1;
@@ -44,6 +45,6 @@ void servicePartners(uint32_t now){
   else if(oldPause!=partners.paused())playSound(partners.paused()?Sound::Pause:Sound::Resume,now);
   if(partners.game.stage==PocketPartners::CLOSED&&!partnersClosing){partnersClosing=true;partnersClosingAt=now;}
  }
- if(now-partnersSentAt>=20){partnersSentAt=now;auto p=partners.packet(now);uint8_t data[PocketPartners::PACKET_SIZE];PocketPartners::encode(p,data);BattleRadio::sendRaw(partners.link.paired?partners.link.peer:nullptr,data,sizeof(data));}
+ if(partners.link.room&&now-partnersSentAt>=partners.link.period()){uint8_t data[PocketPartners::PACKET_SIZE];partners.write(data);if(BattleRadio::sendRaw(partners.link.host?nullptr:partners.link.hostMac,data,sizeof(data)))partnersSentAt=now;}
  if(partnersClosing&&now-partnersClosingAt>600)closePartners();
 }

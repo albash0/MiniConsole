@@ -1,9 +1,9 @@
 # MiniConsole web installer
 
 Build and flash TFT and OLED presets from a desktop browser. The installer
-chooses a prebuilt image matching your game selection. Doom and Game Boy are
-compiled out when their boxes are unchecked. Other game boxes control which
-games the console shows. Game Boy is available for TFT.
+uses the tested v4.7 TFT or OLED build. Game boxes select which games appear
+in the console library. SNES and Game Boy are available for TFT. Flip 7 offers
+local and 2–5-console ESP-NOW play; Pocket Partners uses the shared updated link.
 
 ## Change your presets
 
@@ -33,15 +33,15 @@ or `off`.
 Open the installer in desktop Chrome or Edge, plug the ESP32-S3 in with a USB
 data cable, choose the correct TFT or OLED profile, and press **Connect & flash**.
 Use **Update console** for MiniConsole’s current partition layout. Updates write
-the application and, if selected and missing, the verified Doom shareware data.
+the application while preserving NVS, cartridge storage and native saves.
 Use **First-time install** for a blank board. The installer asks before
 replacing a different layout. Confirm on the console that the new menu appears
 after it restarts. If it stays in download mode after a verified write, tap RESET.
 
-The Doom data comes from the pinned upstream URL at install time and is checked
-against its known SHA-256. Downloaded app images are application-only images
-for the MiniConsole layout. The site uses Espressif’s esptool-js v0.7.1 over Web
-Serial.
+Downloaded app images contain only the application for the MiniConsole layout.
+No game ROMs or Doom assets are downloaded by the installer. The site uses
+Espressif’s esptool-js v0.7.1 over Web Serial. Update every console in a wireless
+match to v4.7; Pocket Partners uses a new protocol version.
 
 ## Preview or publish
 
@@ -59,5 +59,10 @@ site from already-built firmware with `python3 tools/build_installer.py --from-b
 For GitHub hosting, push the installer sources to your repository, choose
 **GitHub Actions** under **Settings → Pages → Source**, and run
 **Publish MiniConsole installer** from Actions. That workflow generates the site
-and six prebuilt application images. It includes the bootloader and compatible
+and the two tested prebuilt application images committed under `firmware/v4.7`. It includes the bootloader and compatible
 partition table so the first-install and update paths can be checked separately.
+
+The Pages workflow packages the committed, tested binaries on each installer
+push. To rebuild a future release, run `python3 tools/build_installer.py`, test
+it, and copy its three ESP image files per display into a new firmware version
+folder. Update the workflow build-root and displayed version together.

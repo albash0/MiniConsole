@@ -2,6 +2,7 @@
 #include <stdint.h>
 #include <string.h>
 #include "BlocksGame.h"
+#include "MultiplayerTiming.h"
 
 // Portable state-snapshot protocol. Cumulative attack totals survive loss,
 // duplication and reordering; no individual attack datagram is fire-and-forget.
@@ -38,7 +39,7 @@ struct Match {
   *this=Match{};host=isHost;nonce=token?token:1;session=host?nonce:0;seed=bagSeed?bagSeed:1;speed=difficulty;phase=host?LOBBY:SEEK;lastHeard=now;
  }
  bool samePeer(const uint8_t *mac)const{return paired&&!memcmp(peer,mac,6);}
- bool stale(uint32_t now)const{return paired&&now-lastHeard>1500;}
+ bool stale(uint32_t now)const{return paired&&now-lastHeard>=MultiplayerTiming::STALE_MS;}
  bool frozen(uint32_t now)const{return phase!=RUNNING||dead||paused||peerPaused||stale(now);}
  bool receive(const uint8_t *mac,const Packet &p,uint32_t now){
   if(p.nonce==nonce)return false;
@@ -51,6 +52,7 @@ struct Match {
    if(int32_t(p.sequence-peerSequence)<=0)return false;peerSequence=p.sequence;lastHeard=now;
   }
   peerReady=p.flags&READY;peerPaused=p.flags&PAUSED;peerDead=p.flags&DEAD;peerHeight=p.height;
+  if(!host&&p.phase==LOBBY&&phase==COUNTDOWN)phase=LOBBY;
   if(!host&&p.phase==COUNTDOWN&&phase==LOBBY){phase=COUNTDOWN;deadline=now+p.remaining;}
   if(!host&&p.phase==RUNNING&&(phase==LOBBY||phase==COUNTDOWN)){phase=RUNNING;started=now;startEvent=true;}
   if(phase==RUNNING||(phase==ENDED&&outcome!=LINK_LOST)){
@@ -60,10 +62,13 @@ struct Match {
   return true;
  }
  void tick(uint32_t now){
-  if(phase!=ENDED&&paired&&now-lastHeard>8000){outcome=LINK_LOST;phase=ENDED;return;}
+  if(phase==LOBBY&&paired&&now-lastHeard>=MultiplayerTiming::LOBBY_MS){
+   open(host,nonce+0x9e3779b9u,seed,now,speed);return;
+  }
+  if(phase!=ENDED&&paired&&now-lastHeard>=MultiplayerTiming::RECONNECT_MS){outcome=LINK_LOST;phase=ENDED;return;}
   if(host&&phase==LOBBY&&paired&&ready&&peerReady){phase=COUNTDOWN;deadline=now+3000;}
   if(host&&phase==COUNTDOWN&&int32_t(now-deadline)>=0){
-   if(now-lastHeard<1500){phase=RUNNING;started=now;startEvent=true;}
+   if(!stale(now)){phase=RUNNING;started=now;startEvent=true;}
    else deadline=now+1000;
   }
   if(dead&&phase==RUNNING&&now-deadAt>=700){outcome=peerDead?DRAW:LOSS;phase=ENDED;}

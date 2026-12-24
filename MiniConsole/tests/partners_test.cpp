@@ -22,12 +22,14 @@ int main(){
  g.players[0].x=120*FP;ticks(g,1);assert(g.key);g.players[0].x=208*FP;ticks(g,1);assert(g.stage==PLAY);g.players[1].x=220*FP;ticks(g,1);assert(g.stage==CLEARED);
  // Host-authoritative link, input counters survive loss/duplicates, pause/retry/next.
  Session h,j;h.open(true,123,77,0,0);j.open(false,456,66,0,0);uint8_t hm[]={1,2,3,4,5,6},jm[]={2,3,4,5,6,7};
- auto deliver=[&](Session &a,Session &b,uint8_t *mac,uint32_t t){uint8_t data[PACKET_SIZE];encode(a.packet(t),data);Packet p;assert(decode(data,sizeof(data),p));return b.receive(mac,p,t);};
- assert(deliver(h,j,hm,10));assert(deliver(j,h,jm,20));assert(deliver(h,j,hm,30));h.link.ready=j.link.ready=true;deliver(j,h,jm,40);h.update(40);deliver(h,j,hm,50);deliver(j,h,jm,3030);h.update(3041);deliver(h,j,hm,3042);j.update(3042);assert(h.started&&j.started);
+ auto deliver=[&](Session &a,Session &b,uint8_t *mac,uint32_t t){uint8_t data[PACKET_SIZE];a.write(data);return b.receive(mac,data,sizeof(data),t);};
+ assert(deliver(h,j,hm,10));assert(deliver(j,h,jm,20));assert(deliver(h,j,hm,30));j.link.action(35);deliver(j,h,jm,40);h.link.action(40);h.update(40);deliver(h,j,hm,50);deliver(j,h,jm,3030);h.update(3041);deliver(h,j,hm,3042);j.update(3042);assert(h.started&&j.started);
  j.inputs[1].held=MOVE_RIGHT;j.inputs[1].jump++;deliver(j,h,jm,3050);h.update(3080);deliver(h,j,hm,3081);assert(h.game.players[1].vy<0&&j.game.players[1].y==h.game.players[1].y);
  uint32_t frame=h.game.ticks;j.inputs[1].pause++;deliver(j,h,jm,3100);h.update(3120);assert(h.paused());deliver(h,j,hm,3121);assert(j.paused());h.update(3160);assert(h.game.ticks==frame);
- j.inputs[1].retry++;deliver(j,h,jm,3190);h.update(3200);assert(!h.paused()&&!h.game.ticks);h.update(3700);assert(h.game.ticks==0); // missing peer freezes simulation early
- auto p=h.packet(3800);uint8_t data[PACKET_SIZE];encode(p,data);Packet decoded;assert(decode(data,sizeof(data),decoded));for(int i=0;i<PACKET_SIZE;++i){data[i]^=1;assert(!decode(data,sizeof(data),decoded));data[i]^=1;}
- h.update(12000);assert(h.disconnected(12000));
+ j.inputs[1].retry++;deliver(j,h,jm,3190);h.update(3200);assert(!h.paused()&&!h.game.ticks);
+ h.update(4300);assert(h.game.ticks==0&&h.stalled(4300));
+ assert(deliver(j,h,jm,4400));h.update(4400);assert(h.game.ticks>0&&!h.stalled(4400));
+ uint8_t data[PACKET_SIZE];h.write(data);for(int i=0;i<PACKET_SIZE;++i){data[i]^=1;assert(!j.receive(hm,data,sizeof(data),4500));data[i]^=1;}assert(j.receive(hm,data,sizeof(data),4500));
+ h.update(19500);assert(h.disconnected(19500));
  puts("Pocket Partners: ten rooms, jump/stack/carry, crates/plates/gates, shared key/exit/death, packet bounds/CRC, pairing, authoritative physics, reliable input, pause/retry and link loss passed.");
 }

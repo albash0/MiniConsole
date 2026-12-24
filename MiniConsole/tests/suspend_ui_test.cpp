@@ -20,7 +20,8 @@ void press(Key key, uint32_t now) {
   for (auto &b : buttons) b.pressed = b.repeated = b.held = false;
   buttons[key].pressed = true; handleInput(now);
 }
-void reboot() {
+void reboot(esp_reset_reason_t reason = ESP_RST_POWERON) {
+  simulatedResetReason = reason;
   // Reconstruct all volatile game objects and clocks, retaining only mock flash.
   prefs = Preferences{}; checkpoint = SuspendState{};
   game = SnakeGame{}; blocks = BlocksGame{}; breakout = BreakoutGame{};
@@ -59,12 +60,12 @@ int main(int argc, char **argv) {
     changeScreen(id == SNAKE ? PLAYING : id == BLOCKS ? BLOCKS_PLAYING : NEW_PLAYING);
     uint32_t writes = Preferences::blobWrites;
     press(id == SNAKE || id == BLOCKS ? A : B, 1000);
-    assert(pauseSaved && checkpointAvailable && Preferences::blobWrites == writes + 1);
+    assert(pauseSaved && checkpointAvailable && Preferences::blobWrites == writes + 2);
     char imageName[20]; snprintf(imageName, sizeof(imageName), "save_%u", id); dumpSuspend(imageName);
     auto expected = Preferences::flash.at("miniconsole/suspend");
     // Waiting while paused never rewrites flash or advances the game.
     for (int i = 0; i < 100; ++i) { render(1000 + i); if (id == 2 || id == 3) updateArcade(1000 + i); }
-    assert(Preferences::blobWrites == writes + 1);
+    assert(Preferences::blobWrites == writes + 2);
     reboot();
     assert(screen == CONTINUE_PROMPT && menuItem == id && flipped && best == 23);
     snprintf(imageName, sizeof(imageName), "resume_%u", id); dumpSuspend(imageName);
@@ -92,10 +93,27 @@ int main(int argc, char **argv) {
   assert(groundActive && lockResets == 10);
   updateBlocks(254); assert(blocks.y >= 0); updateBlocks(255); assert(blocks.y == -1);
 
-  // Leaving for the library keeps the save. Choosing NEW explicitly deletes it.
+  // Leaving a paused game preserves the snapshot but clears the boot prompt.
   menuItem = SNAKE; startGame(6000); press(A, 6050); press(B, 6100);
+  assert(screen == HOME && checkpointAvailable && bootResumeGame == NO_BOOT_RESUME);
+  reboot();
   assert(screen == HOME && checkpointAvailable);
-  press(A, 6150); assert(screen == CONTINUE_PROMPT); press(LEFT, 6160);
+  press(A, 6150);
+  assert(screen == NEW_READY && checkpointAvailable);
+  press(A, 6160);
+  assert(screen == PLAYING && !checkpointAvailable && !prefs.getBytesLength("suspend"));
+
+  // Software resets and later power cycles from the library skip the prompt.
+  press(A, 6180); assert(pauseSaved);
+  reboot(ESP_RST_SW); assert(screen == HOME && checkpointAvailable);
+  reboot(); assert(screen == HOME && checkpointAvailable);
+
+  // A power-on prompt is one-shot, and Left starts a new game explicitly.
+  startGame(6200); press(A, 6220);
+  reboot(); assert(screen == CONTINUE_PROMPT && menuItem == SNAKE);
+  press(B, 6240); reboot(); assert(screen == HOME && checkpointAvailable);
+  startGame(6250); press(A, 6270);
+  reboot(); assert(screen == CONTINUE_PROMPT); press(LEFT, 6290);
   assert(screen == NEW_READY && !checkpointAvailable && !prefs.getBytesLength("suspend"));
 
   // A failed write does not claim SAVED or destroy the previous committed blob.
@@ -117,5 +135,5 @@ int main(int argc, char **argv) {
   menuItem = SNAKE; startGame(2000); press(A, 2050);
   Preferences::flash["miniconsole/suspend"][4] ^= 1;
   reboot(); assert(screen == HOME && !checkpointAvailable);
-  puts("Five-game power-cycle resume, frozen timers/animation, saved settings, write failures and checkpoint lifecycle passed.");
+  puts("Five-game power-on resume, one-shot prompt, library exits, software resets, frozen timers, and save recovery passed.");
 }

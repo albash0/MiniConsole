@@ -9,6 +9,7 @@
 #include "InvadersGame.h"
 #include "SokobanGame.h"
 #include "MotorwaysGame.h"
+#include "PineDivide.h"
 
 // One portable, versioned checkpoint. No pointers, struct padding or absolute
 // millis() values go into flash. Only the selected game's state is encoded.
@@ -24,6 +25,7 @@ struct SuspendState {
   InvadersGame invaders;
   SokobanGame sokoban;
   MotorwaysGame motorways;
+  PineDivide::Journey pine;
 };
 
 namespace SuspendSave {
@@ -60,8 +62,9 @@ inline uint32_t checksum(const uint8_t *data, size_t size) {
 inline bool snakeCell(SnakeGame::Cell c) { return c.x >= 0 && c.x < 30 && c.y >= 0 && c.y < 12; }
 inline bool finite(float f, float lo, float hi) { return std::isfinite(f) && f >= lo && f <= hi; }
 inline bool valid(const SuspendState &s) {
-  if ((s.gameId >= 5 && s.gameId != 6) || s.difficulty > 2 || s.stepAge > 10000 || s.fallAge > 10000 || s.groundAge > 10000 ||
+  if ((s.gameId >= 5 && s.gameId != 6 && s.gameId != PineDivide::SaveId) || s.difficulty > 2 || s.stepAge > 10000 || s.fallAge > 10000 || s.groundAge > 10000 ||
       s.noticeAge > 1200 || s.noticeLines > 4 || s.lockResets > 15 || s.animationAge > (s.noticeLines == 4 ? 650u : 420u)) return false;
+  if (s.gameId == PineDivide::SaveId) return s.difficulty == s.pine.difficulty && s.pine.valid();
   if (s.gameId == 6) return s.stepAge<50 && s.difficulty==s.motorways.difficulty && s.motorways.valid();
   if (s.gameId == 0) {
     const auto &g = s.snake;
@@ -164,7 +167,16 @@ inline size_t encode(const SuspendState &s, uint8_t *data, size_t capacity = CAP
   w.u32(MAGIC); w.u16(VERSION); w.u8(s.gameId); w.u8(s.difficulty); w.u16(0); w.u16(0); w.u32(0);
   w.u32(s.stepAge); w.u32(s.fallAge); w.u32(s.groundAge); w.u32(s.noticeAge); w.u32(s.animationAge);
   w.u32(s.noticePoints); w.u8(s.noticeLines); w.u8(s.lockResets); w.u8(s.clearAnimating); w.u8(s.groundActive);
-  if (s.gameId == 6) writeMotorways(w,s.motorways);
+  if (s.gameId == PineDivide::SaveId) {
+    const auto &g = s.pine;
+    w.u32(g.rng); w.u16(g.miles); w.u8(g.day); w.u8(g.leg); w.u8(g.route); w.u8(g.remaining);
+    w.u8(g.food); w.u8(g.stamina); w.u8(g.wagon); w.u8(g.gear);
+    w.u8(g.forageLeft); w.u8(g.travelDays); w.u8(g.event); w.u8(g.weather); w.u8(g.stage);
+    w.u8(1); w.u8(g.money); w.u8(g.ammo); w.u8(g.medicine); w.u8(g.rations);
+    for (uint8_t value : g.health) w.u8(value);
+    for (uint8_t value : g.condition) w.u8(value);
+    w.u8(g.huntTarget); w.u8(g.huntShots); w.u8(g.huntFood);
+  } else if (s.gameId == 6) writeMotorways(w,s.motorways);
   else if (s.gameId == 0) {
     const auto &g = s.snake;
     w.u16(g.length); w.u8(g.direction); w.u8(g.turnCount); w.u8(g.wrap); w.u8(g.alive);
@@ -215,10 +227,25 @@ inline bool decode(const uint8_t *data, size_t size, SuspendState &s) {
   Reader r{data, size};
   if (r.u32() != MAGIC || r.u16() != VERSION) return false;
   s.gameId = r.u8(); s.difficulty = r.u8();
-  if ((s.gameId >= 5 && s.gameId != 6) || s.difficulty > 2 || r.u16() != size - HEADER || r.u16() != 0 || r.u32() != checksum(data, size)) return false;
+  if ((s.gameId >= 5 && s.gameId != 6 && s.gameId != PineDivide::SaveId) || s.difficulty > 2 || r.u16() != size - HEADER || r.u16() != 0 || r.u32() != checksum(data, size)) return false;
   s.stepAge = r.u32(); s.fallAge = r.u32(); s.groundAge = r.u32(); s.noticeAge = r.u32(); s.animationAge = r.u32();
   s.noticePoints = r.u32(); s.noticeLines = r.u8(); s.lockResets = r.u8(); s.clearAnimating = r.flag(); s.groundActive = r.flag();
-  if (s.gameId == 6) { if(!readMotorways(r,s.motorways))return false; }
+  if (s.gameId == PineDivide::SaveId) {
+    auto &g = s.pine;
+    g = PineDivide::Journey{};
+    g.difficulty = s.difficulty;
+    g.rng = r.u32(); g.miles = r.u16(); g.day = r.u8(); g.leg = r.u8(); g.route = r.u8(); g.remaining = r.u8();
+    g.food = r.u8(); g.stamina = r.u8(); g.wagon = r.u8(); g.gear = r.u8();
+    g.forageLeft = r.u8(); g.travelDays = r.u8(); g.event = r.u8();
+    g.weather = PineDivide::Weather(r.u8()); g.stage = PineDivide::Stage(r.u8());
+    if (r.pos < r.size) {
+      if (r.u8() != 1) return false;
+      g.money = r.u8(); g.ammo = r.u8(); g.medicine = r.u8(); g.rations = r.u8();
+      for (auto &value : g.health) value = r.u8();
+      for (auto &value : g.condition) value = r.u8();
+      g.huntTarget = r.u8(); g.huntShots = r.u8(); g.huntFood = r.u8();
+    }
+  } else if (s.gameId == 6) { if(!readMotorways(r,s.motorways))return false; }
   else if (s.gameId == 0) {
     auto &g = s.snake;
     g.length = r.u16(); if (g.length < 4 || g.length >= g.CAPACITY) return false;

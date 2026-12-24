@@ -10,7 +10,6 @@ void tick(uint32_t elapsed = 1) {
 void down(Key key) { pinLevels[BUTTON_PINS[key]] = LOW; tick(); tick(18); }
 void up(Key key) { pinLevels[BUTTON_PINS[key]] = HIGH; tick(); tick(18); }
 void tap(Key key) { down(key); up(key); }
-void firstArcadeCard() { for (int i = 0; i < PARTY_COUNT + 1; ++i) tap(RIGHT); }
 void hold(Key key) { down(key); tick(OUT_HOLD_MS); }
 void reboot() {
   prefs = Preferences{}; screen = HOME; menuItem = 0;
@@ -85,19 +84,19 @@ int main(int argc, char **argv) {
   assert(counterSaveFailed && drinkCount == 2 && Preferences::flash.at("miniconsole/goingOut") == saved);
   dump("going_out_save_failed", now);
   tap(A); assert(!counterSaveFailed && drinkCount == 3);
-  // Existing game checkpoints survive mode changes and remain selectable.
+  // Powering off inside a saved game offers Resume even in Going Out mode.
   menuItem = SNAKE; startGame(now); tap(A); assert(screen == PAUSED && pauseSaved);
   auto checkpointBefore = Preferences::flash.at("miniconsole/suspend");
-  reboot(); assert(screen == DRINK_COUNTER && drinkCount == 3 && checkpointAvailable);
-  tick(); firstArcadeCard(); tap(A); assert(screen == CONTINUE_PROMPT);
+  reboot(); assert(screen == CONTINUE_PROMPT && drinkCount == 3 && checkpointAvailable);
   tap(A); assert(screen == PLAYING && game.length > 0);
   assert(Preferences::flash.at("miniconsole/suspend") == checkpointBefore);
-  changeScreen(DRINK_COUNTER); tick();
+  changeScreen(DRINK_COUNTER);
+  reboot(); assert(screen == DRINK_COUNTER && checkpointAvailable); tick();
   writes = Preferences::blobWrites;
   hold(A); assert(!goingOut && screen == HOME && drinkCount == 3);
   tick(5000); up(A); assert(screen == HOME && Preferences::blobWrites == writes + 1);
-  reboot(); assert(!goingOut && screen == CONTINUE_PROMPT && drinkCount == 3);
-  tap(B); menuItem = SNAKE; tap(LEFT); assert(screen == HOME && menuItem == GAME_COUNT-1);
+  reboot(); assert(!goingOut && screen == HOME && drinkCount == 3 && checkpointAvailable);
+  menuItem = SNAKE; tap(LEFT); assert(screen == HOME && menuItem == GAME_COUNT-1);
   // Saturation and millis() wrap must not cause overflow or repeat a hold.
   assert(saveGoingOut(true, MAX_DRINKS)); changeScreen(DRINK_COUNTER); tick();
   writes = Preferences::blobWrites; tap(A); assert(drinkCount == MAX_DRINKS && Preferences::blobWrites == writes);

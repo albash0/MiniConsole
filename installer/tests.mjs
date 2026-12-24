@@ -10,7 +10,7 @@ const catalog = JSON.parse(await readFile(new URL("firmware/catalog.json", dist)
 const table = await readFile(new URL(catalog.partitions.path, dist));
 const oldTable = new Uint8Array(4096).fill(0xff);
 oldTable.set(table);
-const bootChoice = (display) => ({title:"My console", display, games:["doom", "crown"], name:"Neo-4",
+const bootChoice = (display) => ({title:"My console", display, games:["snes", "flip-7", "oregon-trail"], name:"Neo-4",
   sound:"off", music:"on", theme:"Rose"});
 
 test("preset editing data round-trips and selects the right hardware build", async () => {
@@ -19,9 +19,9 @@ test("preset editing data round-trips and selects the right hardware build", asy
   assert.deepEqual(readPresets(JSON.parse(encodePresets(presets))), presets);
   assert.equal(bundleFor("tft", ["doom", "game-boy"]), "tft-full");
   assert.equal(bundleFor("oled", ["doom", "game-boy"]), "oled-full");
-  assert.equal(bundleFor("tft", ["snake", "crown"]), "tft-arcade");
-  assert.equal(bundleFor("tft", ["game-boy", "snake"]), "tft-gameboy");
-  assert.equal(bundleFor("tft", ["doom", "snake"]), "tft-doom");
+  assert.equal(bundleFor("tft", ["snake", "flip-7"]), "tft-full");
+  assert.equal(bundleFor("tft", ["game-boy", "snake"]), "tft-full");
+  assert.equal(bundleFor("tft", ["doom", "snake"]), "tft-full");
   assert.throws(() => cleanPreset({title:"Bad", games:["none"]}));
   const duplicate = {title:"Duplicate", games:["snake"]};
   assert.throws(() => readPresets({version:1, presets:[duplicate, duplicate]}), /different title/);
@@ -39,7 +39,7 @@ for (const [key, bundle] of Object.entries(catalog.bundles)) {
     const at = Buffer.from(image).indexOf(PRESET_MARKER) + PRESET_MARKER.length;
     const record = new DataView(image.buffer, at, 20);
     assert.equal(record.getUint32(0, true), 0x12345678);
-    assert.equal(record.getUint16(4, true), (1 << 5) | (1 << 9));
+    assert.equal(record.getUint16(4, true), (bundle.display === "tft" ? (1 << 5) : 0) | (1 << 10) | (1 << 11));
     assert.equal(record.getUint8(6), bundle.display === "tft" ? 111 : 107);
     assert.equal(new TextDecoder().decode(image.subarray(at + 8, at + 13)), name);
     assert.deepEqual(await sha256(image.subarray(0, -32)), image.subarray(-32));
@@ -51,14 +51,22 @@ for (const [key, bundle] of Object.entries(catalog.bundles)) {
 test("updates use compatible layout and leave other partitions alone", async () => {
   const bundle = catalog.bundles["tft-full"];
   const load = (ref) => readFile(new URL(ref.path, dist)).then((bytes) => new Uint8Array(bytes));
-  const loader = { readFlash: async () => oldTable, flashMd5sum: async () => catalog.doomAsset.md5 };
+  const loader = { readFlash: async () => oldTable, flashMd5sum: assert.fail };
   const update = await planFlash(loader, catalog, bundle, bootChoice("tft"), "update", assert.fail, load);
   assert.deepEqual(update.map(({address}) => address), [0x10000]);
   loader.readFlash = async () => new Uint8Array(4096).fill(0xff);
   await assert.rejects(() => planFlash(loader, catalog, bundle, bootChoice("tft"), "update", assert.fail, load), /blank/);
-  const arcade = catalog.bundles["tft-arcade"];
-  const fresh = await planFlash(loader, catalog, arcade, {...bootChoice("tft"), games:["crown"]}, "install", assert.fail, load);
+  const arcade = catalog.bundles["tft-full"];
+  const fresh = await planFlash(loader, catalog, arcade, {...bootChoice("tft"), games:["flip-7"]}, "install", assert.fail, load);
   assert.deepEqual(fresh.map(({address}) => address), [0, 0x8000, 0xe000, 0x10000]);
   loader.readFlash = async () => new Uint8Array(4096);
   assert.equal(await planFlash(loader, catalog, arcade, bootChoice("tft"), "install", () => false, load), null);
+});
+
+test("v4.7 game IDs, retired-preset migration and wireless entries", () => {
+  assert.equal(catalog.firmwareVersion,"v4.7");
+  assert.equal(Object.keys(catalog.bundles).length,2);
+  assert.deepEqual(cleanPreset({title:"Old",games:["doom","crown"]}).games,["snes","partners"]);
+  assert.throws(() => cleanPreset({title:"OLED",display:"oled",games:["snes","game-boy"]}));
+  assert.ok(!catalog.doomAsset);
 });

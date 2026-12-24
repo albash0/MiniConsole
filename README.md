@@ -1,5 +1,12 @@
 # MiniConsole
 
+**Latest firmware: v4.7.** [Open the USB web installer](https://albash0.github.io/MiniConsole/).
+Includes the expanded trail game, refreshed card interface and 2–5-player card
+multiplayer. Pocket Partners and the card game now share the Crown/Caboose-derived
+wireless room engine. All peers should use v4.7. SNES replaces Doom on TFT;
+Pocket Crown and Caboose are retired from the menu. [Current firmware guide](MiniConsole/README.md).
+
+
 [Open the web installer](https://albash0.github.io/MiniConsole/) or read the [preset and publishing guide](installer/README.md).
 
 **A pocket game console built across embedded software, custom electronics, and physical design.**

@@ -112,6 +112,20 @@ public:
     panel_.endWrite();
 #endif
   }
+  void setPanelAwake(bool awake) {
+#ifndef MINICONSOLE_HOST_TEST
+    if (awake) {
+      panel_.sendCommand(ST77XX_SLPOUT);
+      delay(120);
+      panel_.enableDisplay(true);
+      digitalWrite(BACKLIGHT, HIGH);
+    } else {
+      digitalWrite(BACKLIGHT, LOW);
+      panel_.enableDisplay(false);
+      panel_.sendCommand(ST77XX_SLPIN);
+    }
+#endif
+  }
   void display() { compose(); presentPhysical(); }
   void composeDoom(const uint16_t *source, bool flip) {
     if (!frame_) return;

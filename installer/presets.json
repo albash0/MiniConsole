@@ -1,8 +1,52 @@
 {
   "version": 1,
   "presets": [
-    { "title": "Full library", "games": ["snake", "tetris", "breakout", "invaders", "sokoban", "doom", "motorways", "partners", "game-boy", "crown"] },
-    { "title": "Arcade + multiplayer", "games": ["snake", "tetris", "breakout", "invaders", "sokoban", "motorways", "partners", "crown"] },
-    { "title": "Game Boy focus", "display": "tft", "games": ["game-boy", "tetris", "crown"] }
+    {
+      "title": "Full library",
+      "games": [
+        "snake",
+        "tetris",
+        "breakout",
+        "invaders",
+        "sokoban",
+        "snes",
+        "motorways",
+        "partners",
+        "game-boy",
+        "flip-7",
+        "oregon-trail"
+      ]
+    },
+    {
+      "title": "Arcade + multiplayer",
+      "games": [
+        "snake",
+        "tetris",
+        "breakout",
+        "invaders",
+        "sokoban",
+        "motorways",
+        "partners",
+        "flip-7",
+        "oregon-trail"
+      ]
+    },
+    {
+      "title": "Game Boy + SNES",
+      "display": "tft",
+      "games": [
+        "game-boy",
+        "snes",
+        "tetris"
+      ]
+    },
+    {
+      "title": "Play together",
+      "games": [
+        "tetris",
+        "partners",
+        "flip-7"
+      ]
+    }
   ]
 }

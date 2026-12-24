@@ -26,9 +26,9 @@ void loadWebPreset() {
     if (mask) saved &= prefs.putUShort(WEB_GAMES_KEY, mask) == sizeof(mask);
   }
   if (flags & 2) {
-    char name[PocketCrown::NAME_SIZE];
+    char name[ConsoleIdentity::NAME_SIZE];
     for (unsigned i = 0; i < sizeof(name); ++i) name[i] = p[8 + i];
-    if (PocketCrown::validName(name)) saved &= prefs.putBytes(CONSOLE_NAME_KEY, name, sizeof(name)) == sizeof(name);
+    if (ConsoleIdentity::validName(name)) saved &= prefs.putBytes(CONSOLE_NAME_KEY, name, sizeof(name)) == sizeof(name);
   }
 #ifdef MINICONSOLE_TFT114
   if ((flags & 4) && p[7] < UITheme::PRESET_COUNT) {

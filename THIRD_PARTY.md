@@ -24,3 +24,12 @@ The TFT emulator uses the MIT-licensed Walnut-CGB core. Its notice is included i
 Bundled standard symbols, footprints and the two component STEP models originate from KiCad community libraries. They retain CC-BY-SA-4.0 with the KiCad library exception. Model attribution and the exception are documented in each carrier's `3dmodels/ATTRIBUTION.txt` and `KiCad-Libraries-LICENSE.md`. This exception permits independent licensing of electronic designs made using library data. These terms remain applicable to redistributed library material.
 
 The case STEP/STL files are original project design exports. STEP author/path metadata was cleared for the public export; geometry was retained.
+
+## SNES emulation
+
+The adapted Snes9x core under `MiniConsole/src/snes` comes from
+[Retro-Go](https://github.com/ducalex/retro-go), commit
+`4ced120669750ca7228fd0414211430c1d923166`. Its Snes9x license, including
+noncommercial restrictions, is retained in
+[LICENSE](MiniConsole/src/snes/LICENSE). This subtree is not covered by the root
+GPL grant. No commercial game ROMs are included.

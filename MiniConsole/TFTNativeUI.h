@@ -39,9 +39,8 @@ uint16_t gameColor(int id) {
 #ifdef MINICONSOLE_GAME_BOY
     0xA714,
 #endif
-    0xFE28,
-    0x6B7F,0xFD45,0xFAAC};
-  return colors[id + (!CROWN_IN_MENU && id >= CROWN)];
+    0x4E7F,0xD64B,0x6B7F,0xFD45,0xFAAC};
+  return colors[id];
 }
 void icon(int id,int x,int y) {
   uint16_t color=gameColor(id);
@@ -62,9 +61,16 @@ void icon(int id,int x,int y) {
   } else if(id==SOKOBAN) {
     c().drawRoundRect(x+2,y+4,29,29,3,color);c().drawLine(x+6,y+8,x+26,y+28,color);c().drawLine(x+26,y+8,x+6,y+28,color);
     c().drawCircle(x+39,y+34,5,GREEN);
+#ifdef MINICONSOLE_SNES
+  } else if(id==SNES) {
+    c().fillRoundRect(x,y+10,48,29,9,color);
+    c().fillRect(x+8,y+22,14,4,BG);c().fillRect(x+13,y+17,4,14,BG);
+    c().fillCircle(x+37,y+19,3,BG);c().fillCircle(x+43,y+25,3,BG);
+#else
   } else if(id==DOOM) {
     c().drawRoundRect(x+5,y+1,34,40,7,color);c().fillRoundRect(x+9,y+5,26,11,3,color);
     c().fillRect(x+11,y+20,7,3,TEXT);c().fillRect(x+27,y+20,7,3,TEXT);c().drawRect(x+15,y+28,15,9,color);
+#endif
   } else if(id==MOTORWAYS) {
     c().fillRoundRect(x+2,y+2,7,38,3,color);c().fillRoundRect(x+2,y+33,38,7,3,color);
     c().fillRoundRect(x+33,y+3,7,37,3,color);c().fillCircle(x+5,y+4,5,0xF9C6);c().drawRoundRect(x+29,y,15,13,3,TEXT);
@@ -79,11 +85,17 @@ void icon(int id,int x,int y) {
     c().fillRect(x+15,y+25,4,12,BG);c().fillRect(x+11,y+29,12,4,BG);
     c().fillCircle(x+29,y+33,2,BG);c().fillCircle(x+34,y+28,2,BG);
 #endif
-  } else if(CROWN_IN_MENU&&id==CROWN) {
-    c().fillTriangle(x+2,y+7,x+16,y+21,x+16,y+33,color);
-    c().fillTriangle(x+42,y+7,x+28,y+21,x+28,y+33,color);
-    c().fillTriangle(x+8,y+33,x+22,y+3,x+36,y+33,color);
-    c().fillRoundRect(x+8,y+35,28,4,2,color);
+  } else if (id == SALVAGE) {
+    c().drawRoundRect(x+3,y+1,26,34,4,color);
+    c().fillRoundRect(x+15,y+8,27,34,4,PANEL);
+    c().drawRoundRect(x+15,y+8,27,34,4,TEXT);
+    c().fillTriangle(x+20,y+25,x+37,y+25,x+28,y+15,color);
+    c().fillTriangle(x+20,y+25,x+37,y+25,x+28,y+35,color);
+  } else if (id == PINE_DIVIDE) {
+    c().fillTriangle(x,y+33,x+17,y+3,x+34,y+33,0x326F);
+    c().fillTriangle(x+17,y+33,x+33,y+10,x+49,y+33,0x420C);
+    c().fillRoundRect(x+11,y+24,25,12,4,color);
+    c().fillCircle(x+16,y+37,4,TEXT); c().fillCircle(x+31,y+37,4,TEXT);
   } else if(id==GAME_COUNT+REACTION) {
     c().fillTriangle(x+27,y,x+10,y+23,x+24,y+23,color);c().fillTriangle(x+17,y+39,x+35,y+16,x+22,y+16,color);
     c().drawCircle(x+6,y+34,7,TEXT);c().drawCircle(x+39,y+34,7,TEXT);small(x+4,y+31,"A",TEXT);small(x+37,y+31,"B",TEXT);
@@ -98,7 +110,7 @@ void icon(int id,int x,int y) {
 }
 void library(bool party) {
   int id=party?GAME_COUNT+partyItem:menuItem;
-  heading(party?"GOING OUT":"POCKET ARCADE");
+  heading(party ? "GOING OUT" : consoleName);
   char line[32];int page=party?partyItem+2:visibleGameRank(menuItem)+1+(goingOut?PARTY_COUNT+1:0);
   snprintf(line,sizeof(line),"%d/%u",page,libraryPages());small(230-int(strlen(line))*6,10,line);
   c().fillRoundRect(8,34,224,70,10,PANEL);c().drawRoundRect(8,34,224,70,10,BORDER);
@@ -107,12 +119,16 @@ void library(bool party) {
   const GFXfont *font=textWidth(title,&FreeSansBold12pt7b)>139?&FreeSansBold9pt7b:&FreeSansBold12pt7b;
   if(!party&&(menuItem==MOTORWAYS||menuItem==PARTNERS)){text(85,49,menuItem==PARTNERS?"POCKET":"MICRO",TEXT,&FreeSansBold9pt7b);text(85,69,menuItem==PARTNERS?"PARTNERS":"MOTORWAYS",TEXT,&FreeSansBold9pt7b);}
   else text(85,60,title,TEXT,font);
-  bool saved=!party&&(menuItem==DOOM?doomHasSave():checkpointAvailable&&checkpoint.gameId==menuItem);
-  text(85,(!party&&(menuItem==MOTORWAYS||menuItem==PARTNERS))?86:81,saved?"Saved game":party?(partyItem==REACTION?"Two players":partyItem==HIGH_LOW?"Ace high":"Random fuse"):GAME_GENRES[menuItem],saved?GREEN:UITheme::lightness(BG)>150?ACCENT:gameColor(id));
+  text(85,(!party&&(menuItem==MOTORWAYS||menuItem==PARTNERS))?86:81,party?(partyItem==REACTION?"Two players":partyItem==HIGH_LOW?"Ace high":"Random fuse"):GAME_GENRES[menuItem],UITheme::lightness(BG)>150?ACCENT:gameColor(id));
   if(party)snprintf(line,sizeof(line),"LEFT / RIGHT TO BROWSE");
+#ifdef MINICONSOLE_SNES
+  else if(menuItem==SNES)snprintf(line,sizeof(line),"WI-FI ROM UPLOAD");
+#else
   else if(menuItem==DOOM)snprintf(line,sizeof(line),"9 SHAREWARE MAPS");
+#endif
   else if(menuItem==PARTNERS)snprintf(line,sizeof(line),"TWO CONSOLES / 10 ROOMS");
-  else if(menuItem==CROWN)snprintf(line,sizeof(line),"FIVE CONSOLES / ESP-NOW");
+  else if(menuItem==SALVAGE)snprintf(line,sizeof(line),"2-5 PLAYERS / LOCAL OR LINK");
+  else if(menuItem==PINE_DIVIDE)snprintf(line,sizeof(line),"5 TRAIL LEGS");
 #ifdef MINICONSOLE_GAME_BOY
   else if(menuItem==GAME_BOY)snprintf(line,sizeof(line),"WI-FI ROM UPLOAD");
 #endif
@@ -121,10 +137,15 @@ void library(bool party) {
   small(85,(!party&&(menuItem==MOTORWAYS||menuItem==PARTNERS))?95:91,line);
   int total=libraryPages(),start=(240-(total-1)*13)/2;
   for(int i=0;i<total;++i)c().fillCircle(start+i*13,112,i==page-1?3:1,i==page-1?ACCENT:BORDER);
+  const char *hint = "A: PLAY   B: SYSTEM";
 #ifdef MINICONSOLE_GAME_BOY
-  if (!party && menuItem == GAME_BOY) { footer("A: OPEN       B: SYSTEM"); return; }
+  if (!party && menuItem == GAME_BOY) hint = "A: OPEN   B: SYSTEM";
 #endif
-  footer(saved?"A: CONTINUE     B: SYSTEM":"A: PLAY       B: SYSTEM");
+#ifdef MINICONSOLE_SNES
+  if (!party && menuItem == SNES) hint = "A: OPEN   B: SYSTEM";
+#endif
+  footer(hint);
+  small(c().width() - 4 - int(strlen(FIRMWARE_VERSION)) * 6, c().height() - 11, FIRMWARE_VERSION);
 }
 void row(int y,const char *label,const char *value,bool selected) {
   if(selected)c().fillRoundRect(7,y-16,226,22,5,PANEL);
@@ -133,8 +154,8 @@ void row(int y,const char *label,const char *value,bool selected) {
   if(value)text(224-textWidth(value),y,value,selected?ACCENT:TEXT);
 }
 void systemMenu() {
-  heading("SYSTEM");const char *items[]={"Settings","How to play","Button test"};
-  for(int i=0;i<3;++i)row(48+i*27,items[i],nullptr,systemItem==i);
+  heading("SYSTEM");const char *items[SYSTEM_ITEM_COUNT]={"Settings","How to play","Button test","Lights"};
+  for (int i = 0; i < SYSTEM_ITEM_COUNT; ++i) row(44 + i * 22, items[i], nullptr, systemItem == i);
   footer("A: OPEN        B: LIBRARY");
 }
 void settings() {
@@ -160,6 +181,50 @@ void settings() {
   if(settingsTop+4<count)c().fillTriangle(235,115,232,111,238,111,ACCENT);
   footer(settingItem==consoleNameSettingItem()?"A: RENAME     B: BACK":
          settingItem==(goingOut?4:3)?"A: APPEARANCE    B: BACK":"LEFT / RIGHT: CHANGE   B: BACK");
+}
+
+void lights() {
+  heading(ConsoleLight::saveFailed ? "SAVE FAILED" : "LIGHTS");
+  char brightness[6];
+  for (uint8_t i = 0; i < ConsoleLight::ROW_COUNT; ++i) {
+    const int y = 44 + i * 22;
+    const char *value = ConsoleLight::value(i, brightness);
+    row(y, ConsoleLight::LABELS[i], value, ConsoleLight::selected == i);
+    if (i == ConsoleLight::COLOR_ROW) {
+      const int x = 203 - textWidth(value);
+      const auto &color = ConsoleLight::COLORS[ConsoleLight::current.color];
+      const uint16_t rgb = ((color.r & 0xf8) << 8) | ((color.g & 0xfc) << 3) | (color.b >> 3);
+      c().fillRoundRect(x, y - 12, 12, 12, 2, rgb);
+      c().drawRoundRect(x, y - 12, 12, 12, 2, BORDER);
+    }
+  }
+  footer(ConsoleLight::saveFailed ? "B: RETRY OR BACK" :
+    ConsoleLight::selected == ConsoleLight::DECORATIVE_ROW ? "A: OPEN     B: SAVE" : "L/R: CHANGE    A: POWER    B: SAVE");
+}
+
+void decorative() {
+  using namespace DecorativeApp;
+  heading("DECORATIVE");
+  if (phase == Choose) {
+    row(57, "Host", "Choose pattern", host);
+    row(84, "Join", "Follow host", !host);
+    footer(error ? "RADIO ERROR     A: RETRY" : "UP/DOWN: ROLE   A: OPEN   B: BACK");
+  } else if (phase == Join) {
+    center(67, "Looking for a host", TEXT, &FreeSansBold9pt7b);
+    center(91, "Open Host on another console", MUTED);
+    footer("B: BACK");
+  } else {
+    char status[27];
+    snprintf(status, sizeof(status), "%u FOLLOWER%s READY", guestCount, guestCount == 1 ? "" : "S");
+    char percent[5];
+    snprintf(percent, sizeof(percent), "%u%%", brightness);
+    row(50, "Pattern", Names[preset], phase == Host && !brightnessRow);
+    row(76, "Brightness", percent, phase == Host && brightnessRow);
+    const char *state = phase == Sending ? "Sending..." : phase == Active ? "Playing on followers" :
+      phase == Stopping ? "Stopping followers..." : status;
+    center(104, state, MUTED);
+    footer(phase == Active || phase == Sending ? "B: TURN OFF" : phase == Stopping ? "WAITING FOR FOLLOWERS" : "L/R: CHANGE   A: SEND   B: BACK");
+  }
 }
 
 // The editor uses a fixed, readable palette. Only its preview card uses the
@@ -208,13 +273,18 @@ void controls() {
   if(controlsPage==GAME_COUNT){lines[0]="1 line: 40    2: 100";lines[1]="3 lines: 300    4: 1200";lines[2]="Multiply by level + 1";lines[3]="Next level every 10 lines";}
   else if(controlsPage==BLOCKS){lines[0]="Turn right; D-pad below";lines[1]="Up: rotate   B: hard drop";lines[2]="L/R: move   Down: faster";lines[3]="A: pause or resume";}
   else if(controlsPage==SNAKE){lines[0]="D-pad steers the snake";lines[1]="Eat food and avoid walls";lines[2]="A or B: pause and save";lines[3]="Paused: A resume, B home";}
+#ifdef MINICONSOLE_SNES
+  else if(controlsPage==SNES){lines[0]="D-pad, A and B in games";lines[1]="Hold A+B for pause menu";lines[2]="Start and Select in menu";lines[3]="Buttons changes A/B mapping";}
+#else
   else if(controlsPage==DOOM){lines[0]="Up/Down: walk; L/R: turn";lines[1]="A: fire / confirm; B: use";lines[2]="Hold B, then L/R: weapon";lines[3]="Hold A+B: pause / home";}
+#endif
   else if(controlsPage==MOTORWAYS){lines[0]="A: begin / confirm road";lines[1]="D-pad: move cursor / draw";lines[2]="B: tools; hold B: pause";lines[3]="Match homes to destinations";}
   else if(controlsPage==PARTNERS){lines[0]="L/R: walk    A: jump";lines[1]="Hold B + walk: push crate";lines[2]="Up: pause both consoles";lines[3]="Get key; both reach exit";}
-  else if(controlsPage==CROWN){lines[0]="One host and four guests";lines[1]="D-pad: move into the carrier";lines[2]="Hold the crown for 15s total";lines[3]="Hold B to leave";}
 #ifdef MINICONSOLE_GAME_BOY
   else if (controlsPage==GAME_BOY){lines[0]="D-pad, A and B in games";lines[1]="Hold A+B for game menu";lines[2]="Start and Select in menu";lines[3]="Save & exit to close ROM";}
 #endif
+  else if (controlsPage == PINE_DIVIDE){lines[0]="Reach Alder Basin before snow";lines[1]="D-pad selects routes and actions";lines[2]="A: choose    B: pause and save";lines[3]="Hunt, trade and treat travelers";}
+  else if (controlsPage == SALVAGE) {lines[0]="A: hit    B: stay";lines[1]="A duplicate loses the pot";lines[2]="First to 200; seven for a bonus";lines[3]="Hold B to leave a hand";}
   else if(controlsPage==SOKOBAN){lines[0]="D-pad: walk / push boxes";lines[1]="Put each box on a target";lines[2]="A: undo   B: pause / save";lines[3]="Paused Left: restart level";}
   else {lines[0]="Left/Right: move";lines[1]=controlsPage==BREAKOUT?"A: serve the ball":"Hold A: fire";lines[2]="B: pause and save";lines[3]="Paused: A resume, B home";}
   for(int i=0;i<4;++i)text(8,46+i*20,lines[i]);
@@ -227,7 +297,12 @@ void buttonTest() {
   footer("HOLD B: BACK");
 }
 void continuePrompt() {
-  heading("CONTINUE?");icon(menuItem,24,44);text(91,56,menuItem==MOTORWAYS?"MOTORWAYS":GAME_NAMES[menuItem],TEXT,menuItem==MOTORWAYS?&FreeSansBold9pt7b:&FreeSansBold12pt7b);
+  heading("CONTINUE?");
+  icon(menuItem,24,44);
+  const char *title = menuItem == MOTORWAYS ? "MOTORWAYS" : GAME_NAMES[menuItem];
+  const GFXfont *font = textWidth(title, &FreeSansBold12pt7b) > 140 ?
+    &FreeSansBold9pt7b : &FreeSansBold12pt7b;
+  text(91,56,title,TEXT,font);
   text(91,82,"Saved game",GREEN);footer("A: RESUME  LEFT: NEW  B: BACK");
 }
 void ready() {
@@ -319,11 +394,11 @@ bool render(uint32_t now) {
   switch(screen){case HOME:library(false);break;case PARTY_LIBRARY:library(true);break;case SYSTEM_MENU:systemMenu();break;
     case SETTINGS:settings();break;case CONTROLS:controls();break;case BUTTON_TEST:buttonTest();break;case CONTINUE_PROMPT:continuePrompt();break;
     case APPEARANCE:appearance();break;case COLOR_EDITOR:colorEditor();break;
+    case LIGHT_APP:lights();break;
+    case DECORATIVE_SCREEN:decorative();break;
     case CONSOLE_NAME:
-      if (CROWN_IN_MENU) {
-        usePalette(UITheme::preset(0)); c().fillScreen(BG); c().setFont(nullptr);
-        drawConsoleName(c(), BG, TEXT, ACCENT);
-      }
+      usePalette(UITheme::preset(0)); c().fillScreen(BG); c().setFont(nullptr);
+      drawConsoleName(c(), BG, TEXT, ACCENT);
       break;
     case NEW_READY:case BLOCKS_READY:ready();break;case DRINK_COUNTER:counter(now);break;case PARTY_PLAYING:party(now);break;
     default:pauseOrOver();break;}

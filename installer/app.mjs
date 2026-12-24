@@ -38,7 +38,7 @@ function updateSummary() {
   const bundle = availableBundle();
   const count = selectedGames().length;
   ui.display.textContent = labelForDisplay(display);
-  ui.build.textContent = count ? bundle?.title ?? "—" : "Select a game";
+  ui.build.textContent = count ? (bundle ? `${catalog.firmwareVersion} · ${bundle.title}` : "—") : "Select a game";
   ui.size.textContent = bundle && count ? (bundle.app.bytes / 1024).toFixed(0) + " KiB" : "—";
   ui.summary.textContent = count + " selected";
   ui.flash.disabled = busy || !bundle || !count || !navigator.serial;
@@ -236,7 +236,7 @@ ui.flash.addEventListener("click", async () => {
 try {
   if (localStorage.getItem(storageKey)) custom = readPresets(JSON.parse(localStorage.getItem(storageKey)));
 } catch { diags.push("Saved presets could not be read."); }
-const response = await fetch("presets.json").catch(() => null);
+const response = await fetch("presets.json", {cache:"no-cache"}).catch(() => null);
 try { if (response?.ok) defaults = readPresets(await response.json()); }
 catch { diags.push("The preset catalog could not be read."); }
 if (!defaults.length) {
@@ -244,7 +244,7 @@ if (!defaults.length) {
 }
 apply(defaults[0], "built-in:" + defaults[0].title.toLowerCase());
 try {
-  const response = await fetch("firmware/catalog.json");
+  const response = await fetch("firmware/catalog.json", {cache:"no-cache"});
   if (!response.ok) throw new Error("Firmware build files are unavailable.");
   catalog = await response.json();
   if (catalog.version !== 1) throw new Error("Unsupported firmware catalog.");

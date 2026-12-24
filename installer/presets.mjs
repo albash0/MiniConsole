@@ -1,27 +1,28 @@
 export const games = [
-  ["snake", "Snake"], ["tetris", "Tetris / Block Battle"], ["breakout", "Breakout"],
-  ["invaders", "Invaders"], ["sokoban", "Sokoban"], ["doom", "Doom"],
-  ["motorways", "Micro Motorways"], ["partners", "Pocket Partners"],
-  ["game-boy", "Game Boy / Color"], ["crown", "Pocket Crown"],
-].map(([id, label], bit) => ({ id, label, bit }));
+  ["snake", "Snake", 0], ["tetris", "Tetris / Block Battle", 1], ["breakout", "Breakout", 2],
+  ["invaders", "Invaders", 3], ["sokoban", "Sokoban", 4], ["snes", "SNES", 5],
+  ["motorways", "Micro Motorways", 6], ["partners", "Pocket Partners", 7],
+  ["game-boy", "Game Boy / Color", 8], ["flip-7", "Flip 7", 10], ["oregon-trail", "Oregon Trail", 11],
+].map(([id, label, bit]) => ({ id, label, bit }));
 
 export const themes = ["Cyan", "Amber", "Violet", "Mint", "Mono", "Light",
   "Rose", "Lavender", "Sage", "Sky", "Peach"];
-export const supportedGames = (display) => games.filter(({id}) => display === "tft" || id !== "game-boy");
+export const supportedGames = (display) => games.filter(({id}) => display === "tft" || !["game-boy", "snes"].includes(id));
 
 export function bundleFor(display, selected) {
-  const doom = selected.includes("doom");
-  const gb = display === "tft" && selected.includes("game-boy");
-  return display + "-" + (doom && (gb || display === "oled") ? "full" : doom ? "doom" : gb ? "gameboy" : "arcade");
+  return display + "-full";
 }
 
 export function cleanPreset(value) {
+  // Existing saved/exported presets survive the retired Doom and Crown IDs.
+  if (Array.isArray(value?.games)) value = {...value, games: [...new Set(value.games.map(
+    id => id === "doom" ? "snes" : id === "crown" ? "partners" : id))]};
   const validDisplay = [undefined, "tft", "oled"].includes(value?.display);
   const name = typeof value?.name === "string" ? value.name.trim() : "";
   const title = typeof value?.title === "string" ? value.title.trim() : "";
   if (!title || title.length > 40 || !validDisplay || !Array.isArray(value?.games) ||
       !value.games.length || value.games.some((id) => !games.some((game) => game.id === id)) ||
-      (value.display === "oled" && !value.games.some((id) => id !== "game-boy")) ||
+      (value.display === "oled" && !value.games.some((id) => !["game-boy", "snes"].includes(id))) ||
       !/^[a-zA-Z0-9 _-]{0,10}$/.test(name)) {
     throw new Error("Each preset needs a title, at least one supported game, and a valid console name.");
   }
