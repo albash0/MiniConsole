@@ -44,7 +44,7 @@ def install_file(source, dest):
     shutil.copyfile(source, dest)
     return dest
 
-def package(builds, output, boot_app):
+def package(builds, archives, output, boot_app):
     output.mkdir(parents=True, exist_ok=True)
     for name in ("index.html", "style.css", "app.mjs", "image.mjs", "flash.mjs", "presets.mjs", "presets.json"):
         install_file(SOURCE / name, output / name)
@@ -54,34 +54,47 @@ def package(builds, output, boot_app):
     ota = install_file(boot_app, common / "boot_app0.bin")
     version = re.search(r'FIRMWARE_VERSION\[\] = "([^"]+)"', (ROOT / "MiniConsole/MiniConsole.ino").read_text()).group(1)
     catalog = {"version": 1, "firmwareVersion": version, "appCapacity": app_size, "partitions": entry(table, output, "Partition table"),
-               "bootApp": entry(ota, output, "Boot app data"), "bundles": {}}
+               "bootApp": entry(ota, output, "Boot app data"), "bundles": {}, "archives": {}}
 
     reference = table.read_bytes()
     if len(reference) != 3072 or ota.stat().st_size != 8192:
         raise SystemExit("Unexpected first-install file size")
-    for slug, title, screen, gb in BUNDLES:
-        folder = builds / slug
-        if (folder / "MiniConsole.ino.partitions.bin").read_bytes() != reference:
-            raise SystemExit(f"{slug}: partition layout differs")
-        app = folder / "MiniConsole.ino.bin"
-        data = app.read_bytes()
-        if len(data) > app_size or data.count(MARKER) != 1 or version.encode() not in data:
-            raise SystemExit(f"{slug}: app size or preset slot failed validation")
-        dest = output / "firmware" / slug
-        boot = install_file(folder / "MiniConsole.ino.bootloader.bin", dest / "bootloader.bin")
-        binary = install_file(app, dest / "app.bin")
-        catalog["bundles"][slug] = {
-            "title": title, "display": screen, "snes": screen == "tft", "gameBoy": gb,
-            "app": entry(binary, output, "Application image"),
-            "bootloader": entry(boot, output, "Bootloader"),
-        }
-        print(f"{slug}: {len(data):,} bytes", flush=True)
+    def package_release(release_version, release_builds, release_output):
+        bundles = {}
+        for slug, title, screen, gb in BUNDLES:
+            folder = release_builds / slug
+            if (folder / "MiniConsole.ino.partitions.bin").read_bytes() != reference:
+                raise SystemExit(f"{release_version} {slug}: partition layout differs")
+            app = folder / "MiniConsole.ino.bin"
+            data = app.read_bytes()
+            if len(data) > app_size or data.count(MARKER) != 1 or release_version.encode() + b"\0" not in data:
+                raise SystemExit(f"{release_version} {slug}: app size, preset slot or firmware version failed validation")
+            dest = release_output / slug
+            boot = install_file(folder / "MiniConsole.ino.bootloader.bin", dest / "bootloader.bin")
+            binary = install_file(app, dest / "app.bin")
+            bundles[slug] = {
+                "title": title, "display": screen, "snes": screen == "tft", "gameBoy": gb,
+                "firmwareVersion": release_version,
+                "app": entry(binary, output, "Application image"),
+                "bootloader": entry(boot, output, "Bootloader"),
+            }
+            print(f"{release_version} {slug}: {len(data):,} bytes", flush=True)
+        return bundles
+
+    catalog["bundles"] = package_release(version, builds, output / "firmware")
+    release_dirs = (folder for folder in archives.iterdir()
+                    if folder.is_dir() and re.fullmatch(r"v\d+\.\d+(?:\.\d+)?", folder.name)
+                    and folder.name != version)
+    for folder in sorted(release_dirs, key=lambda p: tuple(map(int, p.name[1:].split("."))), reverse=True):
+        catalog["archives"][folder.name] = package_release(
+            folder.name, folder, output / "firmware" / folder.name)
     (output / "firmware/catalog.json").write_text(json.dumps(catalog, indent=2) + "\n")
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
     parser.add_argument("--build-root", type=Path, default=SOURCE / "build")
+    parser.add_argument("--archive-root", type=Path, default=SOURCE / "firmware")
     parser.add_argument("--from-builds", action="store_true", help="package existing builds instead of compiling")
     parser.add_argument("--boot-app", type=Path, default=arduino_data() / "packages/esp32/hardware/esp32/3.3.8/tools/partitions/boot_app0.bin")
     args = parser.parse_args()
@@ -91,7 +104,7 @@ def main():
             subprocess.run([sys.executable, str(ROOT / "MiniConsole/tools/build_doom.py"),
                             "--display", screen, "--build-dir", str(args.build_root / slug), *flags],
                            cwd=ROOT, check=True)
-    package(args.build_root, args.output, args.boot_app)
+    package(args.build_root, args.archive_root, args.output, args.boot_app)
     print(args.output.resolve())
 
 if __name__ == "__main__":

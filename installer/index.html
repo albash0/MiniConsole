@@ -16,7 +16,7 @@
     <div class="intro">
       <div>
         <h1>Set up your console</h1>
-        <p>Choose a preset, make it yours, and install it over USB. Latest: v4.8.2 with Switchback Sprint multiplayer on TFT.</p>
+        <p>Choose a preset, make it yours, and install it over USB.</p>
       </div>
       <div class="screen-picker" aria-label="Console display">
         <button type="button" data-display="tft" aria-pressed="true">1.14″ TFT</button>
@@ -57,6 +57,9 @@
           <div class="device"><b>+</b><div><em></em><em></em><em></em></div><i></i><i></i></div>
         </div>
         <h2 id="install-heading">Install firmware</h2>
+        <label class="firmware-field">Firmware version
+          <select id="firmware-version" disabled><option>Loading versions…</option></select>
+        </label>
         <dl class="summary">
           <div><dt>Display</dt><dd id="summary-display">1.14″ TFT</dd></div>
           <div><dt>Build</dt><dd id="summary-build">Full</dd></div>
@@ -103,6 +106,6 @@
       </div>
     </form>
   </dialog>
-  <script type="module" src="app.mjs?v=4.8.2"></script>
+  <script type="module" src="app.mjs?v=firmware-archive-1"></script>
 </body>
 </html>

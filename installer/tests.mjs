@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
-import { bundleFor, cleanPreset, encodePresets, readPresets, supportedGames } from "./presets.mjs";
+import { bundleFor, cleanPreset, encodePresets, readPresets, supportedGames, supportedThemes } from "./presets.mjs";
 import { bytesToHex, personalizeImage, PRESET_MARKER, sha256 } from "./image.mjs";
 import { planFlash } from "./flash.mjs";
 
@@ -91,4 +91,38 @@ test("Switchback Sprint is selectable on TFT only", async () => {
   const image = await personalizeImage(original, {...bootChoice("tft"), games:["switchback-sprint"]}, 42);
   const at = Buffer.from(image).indexOf(PRESET_MARKER) + PRESET_MARKER.length;
   assert.equal(new DataView(image.buffer, at).getUint16(4, true), (1 << 15) | (1 << 12));
+});
+
+
+test("archived versions prepare the selected TFT or OLED image for update and first install", async () => {
+  assert.deepEqual(Object.keys(catalog.archives), ["v4.8", "v4.7.2", "v4.7.1", "v4.7"]);
+  const load = (ref) => readFile(new URL(ref.path, dist)).then((bytes) => new Uint8Array(bytes));
+  for (const [version, builds] of Object.entries(catalog.archives)) {
+    assert.deepEqual(Object.keys(builds), ["tft-full", "oled-full"]);
+    for (const bundle of Object.values(builds)) {
+      assert.equal(bundle.firmwareVersion, version);
+      assert.ok(bundle.app.path.startsWith("firmware/" + version + "/"));
+      const original = await load(bundle.app);
+      assert.equal(bytesToHex(await sha256(original)), bundle.app.sha256);
+      assert.ok(Buffer.from(original).includes(Buffer.from(version + "\0")));
+      const choice = {...bootChoice(bundle.display),
+        games:["flip-7", "switchback-sprint"], theme:"Evergreen"};
+      const update = await planFlash({readFlash: async () => oldTable}, catalog, bundle, choice,
+        "update", assert.fail, load);
+      assert.deepEqual(update.map(({address}) => address), [0x10000]);
+      const app = update[0].data;
+      assert.ok(Buffer.from(app).includes(Buffer.from(version + "\0")));
+      const offset = Buffer.from(app).indexOf(PRESET_MARKER) + PRESET_MARKER.length;
+      const preset = new DataView(app.buffer, offset, 20);
+      assert.equal(preset.getUint16(4, true), 1 << 10);
+      assert.equal(Boolean(preset.getUint8(6) & 4), bundle.display === "tft" && version !== "v4.7");
+      const fresh = await planFlash({readFlash: async () => new Uint8Array(4096).fill(0xff)},
+        catalog, bundle, choice, "install", assert.fail, load);
+      assert.deepEqual(fresh.map(({address}) => address), [0, 0x8000, 0xe000, 0x10000]);
+      assert.equal(bytesToHex(await sha256(fresh[0].data)), bundle.bootloader.sha256);
+    }
+  }
+  assert.ok(!supportedGames("tft","v4.8").some(({id}) => id === "switchback-sprint"));
+  assert.ok(!supportedThemes("v4.7").includes("Evergreen"));
+  assert.ok(supportedThemes("v4.7.1").includes("Evergreen"));
 });

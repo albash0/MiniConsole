@@ -73,6 +73,7 @@ input:not([type]), select { width: 100%; min-height: 36px; padding: 7px 9px; bac
 .device em:nth-child(2) { width: 70%; background: #9aecd5; }
 .device em:nth-child(3) { width: 51%; background: #fbb3a6; }
 .device i { width: 7px; height: 7px; background: #6951c2; border-radius: 50%; }
+.firmware-field { margin-top: 12px; }
 .summary { margin: 11px 0 14px; }
 .summary > div { display: flex; justify-content: space-between; align-items: baseline; gap: 4px; font-size: .83rem; padding: 7px 0; border-bottom: 1px solid #eff0f6; }
 .summary dt { color: var(--muted); }

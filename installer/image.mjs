@@ -1,4 +1,4 @@
-import { cleanPreset, games, supportedGames, themes } from "./presets.mjs?v=4.8.2";
+import { cleanPreset, supportedGames, supportedThemes, supportsSwitchback, themes } from "./presets.mjs?v=firmware-archive-1";
 
 export const PRESET_MARKER = new TextEncoder().encode("MCPRESETv1::DATA");
 export const bytesToHex = (bytes) => Array.from(bytes, (v) => v.toString(16).padStart(2, "0")).join("");
@@ -27,13 +27,13 @@ function imageSegments(data) {
   return { segments, digestAt };
 }
 
-export async function personalizeImage(original, request, id = crypto.getRandomValues(new Uint32Array(1))[0] || 1) {
+export async function personalizeImage(original, request, id = crypto.getRandomValues(new Uint32Array(1))[0] || 1, firmwareVersion) {
   const options = cleanPreset(request);
-  const allowed = supportedGames(options.display);
+  const allowed = supportedGames(options.display, firmwareVersion);
   const selectedGames = allowed.reduce((bits, game) => bits | (options.games.includes(game.id) ? 1 << game.bit : 0), 0);
   if (!selectedGames) throw new Error("Select at least one game for this display.");
   // Distinguish an explicit Switchback choice from older stored game selections.
-  const mask = options.display === "tft" ? selectedGames | (1 << 15) : selectedGames;
+  const mask = options.display === "tft" && supportsSwitchback(firmwareVersion) ? selectedGames | (1 << 15) : selectedGames;
 
   const data = original.slice();
   const { segments, digestAt } = imageSegments(data);
@@ -50,14 +50,15 @@ export async function personalizeImage(original, request, id = crypto.getRandomV
   }
   let flags = 1;
   if (options.name) flags |= 2;
-  if (options.display === "tft" && options.theme !== "keep") flags |= 4;
+  const setTheme = options.display === "tft" && supportedThemes(firmwareVersion).includes(options.theme);
+  if (setTheme) flags |= 4;
   if (options.sound !== "keep") flags |= 8 | (options.sound === "on" ? 16 : 0);
   if (options.music !== "keep") flags |= 32 | (options.music === "on" ? 64 : 0);
   const payload = new DataView(data.buffer, data.byteOffset + presetAt, 20);
   payload.setUint32(0, id, true);
   payload.setUint16(4, mask, true);
   payload.setUint8(6, flags);
-  payload.setUint8(7, Math.max(0, themes.indexOf(options.theme)));
+  payload.setUint8(7, setTheme ? themes.indexOf(options.theme) : 0);
   data.set(new TextEncoder().encode(options.name), presetAt + 8);
 
   // ESP32-S3 checksum covers segment data. The digest covers the image through that checksum.

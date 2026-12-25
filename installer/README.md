@@ -1,7 +1,7 @@
 # MiniConsole web installer
 
 Build and flash TFT and OLED presets from a desktop browser. The installer
-uses the tested v4.8.2 TFT or OLED build. Game boxes select which games appear
+opens on the latest TFT or OLED build and can install archived firmware. Game boxes select which games appear
 in the console library. SNES, Game Boy and Switchback Sprint are available for TFT. Switchback Sprint includes solo time trials and two-lap races for 2–5 consoles. Flip 7 offers
 local and 2–5-console ESP-NOW play; Pocket Partners now has 32 rooms for 2–4 consoles and uses the repaired shared link.
 
@@ -31,7 +31,10 @@ or `off`.
 ## Flash a console
 
 Open the installer in desktop Chrome or Edge, plug the ESP32-S3 in with a USB
-data cable, choose the correct TFT or OLED profile, and press **Connect & flash**.
+data cable, choose the correct TFT or OLED profile, and select a **Firmware version**.
+The dropdown includes the latest release and older published builds. The game
+and theme choices follow the selected firmware. Press **Connect & flash** or
+download the version-specific app image.
 Use **Update console** for MiniConsole’s current partition layout. Updates write
 the application while preserving NVS, cartridge storage and native saves.
 Use **First-time install** for a blank board. The installer asks before
@@ -40,8 +43,9 @@ after it restarts. If it stays in download mode after a verified write, tap RESE
 
 Downloaded app images contain only the application for the MiniConsole layout.
 No game ROMs or Doom assets are downloaded by the installer. The site uses
-Espressif’s esptool-js v0.7.1 over Web Serial. Update every console in a wireless
-match to v4.8.2; Pocket Partners uses PP04 and the shared room packet size has changed.
+Espressif’s esptool-js v0.7.1 over Web Serial. Choose matching firmware for the
+consoles in a wireless group. The Flip 7 and Pocket Partners room format changed
+in v4.8, and Switchback Sprint wireless play starts with v4.8.2.
 
 ## Preview or publish
 
@@ -59,8 +63,8 @@ site from already-built firmware with `python3 tools/build_installer.py --from-b
 For GitHub hosting, push the installer sources to your repository, choose
 **GitHub Actions** under **Settings → Pages → Source**, and run
 **Publish MiniConsole installer** from Actions. That workflow generates the site
-and the two tested prebuilt application images committed under `firmware/v4.8.2`. It includes the bootloader and compatible
-partition table so the first-install and update paths can be checked separately.
+and packages the latest and archived firmware under `firmware/`. Every packaged
+release must use the same partition layout so normal updates write only the app.
 
 The Pages workflow packages the committed, tested binaries on each installer
 push. To rebuild a future release, run `python3 tools/build_installer.py`, test

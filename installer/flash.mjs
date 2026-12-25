@@ -1,4 +1,4 @@
-import { bytesToHex, equalBytes, personalizeImage, sha256 } from "./image.mjs?v=4.8.2";
+import { bytesToHex, equalBytes, personalizeImage, sha256 } from "./image.mjs?v=firmware-archive-1";
 
 const PARTITIONS = 0x8000, APP = 0x10000;
 const browserLibrary = "https://unpkg.com/esptool-js@0.7.1/bundle.js";
@@ -24,7 +24,7 @@ export async function planFlash(loader, catalog, bundle, preset, mode, confirmLa
       "This board uses a different flash layout. Select First-time install to review replacing it.");
   if (!compatible && !blank && !(await confirmLayout())) return null;
 
-  const app = await personalizeImage(await readFile(bundle.app), preset);
+  const app = await personalizeImage(await readFile(bundle.app), preset, undefined, bundle.firmwareVersion ?? catalog.firmwareVersion);
   if (app.length > catalog.appCapacity) throw new Error("Application image exceeds the MiniConsole flash partition.");
   const files = [];
   if (mode === "install") {

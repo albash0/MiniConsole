@@ -9,7 +9,22 @@ export const games = [
 export const themes = ["Cyan", "Amber", "Violet", "Mint", "Mono", "Light",
   "Rose", "Lavender", "Sage", "Sky", "Peach", "Evergreen"];
 const tftOnly = new Set(["game-boy", "snes", "switchback-sprint"]);
-export const supportedGames = (display) => games.filter(({id}) => display === "tft" || !tftOnly.has(id));
+function versionAtLeast(version, minimum) {
+  if (!version) return true;
+  const actual = version.slice(1).split(".").map(Number);
+  for (let i = 0; i < minimum.length; i++) {
+    const digit = actual[i] ?? 0;
+    if (digit !== minimum[i]) return digit > minimum[i];
+  }
+  return true;
+}
+
+export const supportsSwitchback = (version) => versionAtLeast(version, [4, 8, 2]);
+export const supportedThemes = (version) => versionAtLeast(version, [4, 7, 1])
+  ? themes : themes.filter((theme) => theme !== "Evergreen");
+export const supportedGames = (display, version) => games.filter(({id}) =>
+  (display === "tft" || !tftOnly.has(id)) &&
+  (id !== "switchback-sprint" || supportsSwitchback(version)));
 
 export function bundleFor(display, selected) {
   return display + "-full";

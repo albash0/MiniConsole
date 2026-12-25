@@ -1,10 +1,11 @@
-import { bundleFor, cleanPreset, encodePresets, readPresets, supportedGames, themes } from "./presets.mjs?v=4.8.2";
-import { personalizeImage } from "./image.mjs?v=4.8.2";
-import { checkedFile, flashConsole } from "./flash.mjs?v=4.8.2";
+import { bundleFor, cleanPreset, encodePresets, readPresets, supportedGames, supportedThemes, themes } from "./presets.mjs?v=firmware-archive-1";
+import { personalizeImage } from "./image.mjs?v=firmware-archive-1";
+import { checkedFile, flashConsole } from "./flash.mjs?v=firmware-archive-1";
 
 const el = (id) => document.getElementById(id);
 const ui = {
   presets: el("presets"), games: el("games"), summary: el("game-summary"),
+  version: el("firmware-version"),
   name: el("console-name"), theme: el("theme"), sound: el("sound"), music: el("music"),
   display: el("summary-display"), build: el("summary-build"), size: el("summary-size"),
   flash: el("flash"), download: el("download"), feedback: el("feedback"), progress: el("progress"),
@@ -13,7 +14,7 @@ const ui = {
 };
 const storageKey = "miniconsole-installer-presets-v1";
 const diags = [];
-let catalog, defaults = [], custom = [], active = "", display = "tft", selected = [], busy = false;
+let catalog, selectedVersion, defaults = [], custom = [], active = "", display = "tft", selected = [], busy = false;
 
 function status(message, error = false) {
   ui.feedback.textContent = message;
@@ -28,28 +29,33 @@ function button(label, className, onClick) {
   return result;
 }
 function labelForDisplay(value) { return value === "tft" ? "1.14″ TFT" : "0.96″ OLED"; }
-function selectedGames() { return supportedGames(display).filter(({id}) => selected.includes(id)).map(({id}) => id); }
+function selectedGames() { return supportedGames(display, selectedVersion).filter(({id}) => selected.includes(id)).map(({id}) => id); }
 function config(title = "Custom setup") {
   return cleanPreset({ title, display, games: selectedGames(), name: ui.name.value,
-    theme: display === "tft" ? ui.theme.value : "keep", sound: ui.sound.value, music: ui.music.value });
+    theme: display === "tft" && supportedThemes(selectedVersion).includes(ui.theme.value) ? ui.theme.value : "keep", sound: ui.sound.value, music: ui.music.value });
 }
-function availableBundle() { return catalog?.bundles[bundleFor(display, selected)]; }
+function availableBundle() {
+  if (!catalog) return undefined;
+  const builds = selectedVersion === catalog.firmwareVersion ? catalog.bundles : catalog.archives?.[selectedVersion];
+  return builds?.[bundleFor(display, selected)];
+}
 function updateSummary() {
   const bundle = availableBundle();
   const count = selectedGames().length;
   ui.display.textContent = labelForDisplay(display);
-  ui.build.textContent = count ? (bundle ? `${catalog.firmwareVersion} · ${bundle.title}` : "—") : "Select a game";
+  ui.build.textContent = count ? (bundle ? `${selectedVersion} · ${bundle.title}` : "—") : "Select a game";
   ui.size.textContent = bundle && count ? (bundle.app.bytes / 1024).toFixed(0) + " KiB" : "—";
   ui.summary.textContent = count + " selected";
   ui.flash.disabled = busy || !bundle || !count || !navigator.serial;
   ui.download.disabled = busy || !bundle || !count;
+  ui.version.disabled = busy || !catalog;
   document.querySelector(".sections").inert = busy;
   document.querySelector(".screen-picker").inert = busy;
   document.querySelectorAll('[name="mode"]').forEach((input) => { input.disabled = busy; });
 }
 function renderGames() {
   ui.games.replaceChildren();
-  for (const { id, label } of supportedGames(display)) {
+  for (const { id, label } of supportedGames(display, selectedVersion)) {
     const item = document.createElement("label");
     item.className = "game";
     const check = document.createElement("input");
@@ -68,6 +74,7 @@ function renderPresets() {
   for (const [group, presets] of [["built-in", defaults], ["custom", custom]]) {
     presets.forEach((preset) => {
       if (group === "built-in" && preset.display && preset.display !== display) return;
+      if (group === "built-in" && preset.theme !== "keep" && !supportedThemes(selectedVersion).includes(preset.theme)) return;
       const id = group + ":" + preset.title.toLowerCase();
       const card = button("", "preset", () => apply(preset, id));
       card.setAttribute("aria-pressed", String(id === active));
@@ -75,7 +82,7 @@ function renderPresets() {
       title.textContent = preset.title;
       const detail = document.createElement("small");
       const presetDisplay = preset.display ?? display;
-      const count = supportedGames(presetDisplay).filter(({id}) => preset.games.includes(id)).length;
+      const count = supportedGames(presetDisplay, selectedVersion).filter(({id}) => preset.games.includes(id)).length;
       detail.textContent = group === "custom" ? labelForDisplay(presetDisplay) + " · " + count + " games" : count + " games";
       card.append(title, detail);
       ui.presets.append(card);
@@ -87,6 +94,11 @@ function updateDisplay() {
     item.setAttribute("aria-pressed", String(item.dataset.display === display));
   });
   ui.theme.disabled = display === "oled";
+  const allowedThemes = supportedThemes(selectedVersion);
+  for (const option of ui.theme.options) {
+    option.hidden = option.disabled = option.value !== "keep" && !allowedThemes.includes(option.value);
+  }
+  if (ui.theme.selectedOptions[0]?.disabled) ui.theme.value = "keep";
   renderGames();
   renderPresets();
   updateSummary();
@@ -159,8 +171,12 @@ document.querySelectorAll("[data-display]").forEach((item) => {
     updateDisplay();
   });
 });
+ui.version.addEventListener("change", () => {
+  selectedVersion = ui.version.value;
+  updateDisplay();
+});
 el("select-all").addEventListener("click", () => {
-  selected = supportedGames(display).map(({id}) => id);
+  selected = supportedGames(display, selectedVersion).map(({id}) => id);
   renderGames(); updateSummary();
 });
 el("save").addEventListener("click", showSave);
@@ -213,8 +229,8 @@ ui.download.addEventListener("click", async () => {
   try {
     const choice = config();
     const bundle = availableBundle();
-    const image = await personalizeImage(await checkedFile(bundle.app), choice);
-    download(image, "miniconsole-" + bundleFor(choice.display, choice.games) + ".bin", "application/octet-stream");
+    const image = await personalizeImage(await checkedFile(bundle.app), choice, undefined, bundle.firmwareVersion);
+    download(image, "miniconsole-" + bundle.firmwareVersion + "-" + bundleFor(choice.display, choice.games) + ".bin", "application/octet-stream");
     status("App image downloaded.");
   } catch (error) { status(error.message, true); }
 });
@@ -246,8 +262,13 @@ apply(defaults[0], "built-in:" + defaults[0].title.toLowerCase());
 try {
   const response = await fetch("firmware/catalog.json", {cache:"no-cache"});
   if (!response.ok) throw new Error("Firmware build files are unavailable.");
-  catalog = await response.json();
-  if (catalog.version !== 1) throw new Error("Unsupported firmware catalog.");
+  const data = await response.json();
+  if (data.version !== 1) throw new Error("Unsupported firmware catalog.");
+  catalog = data;
+  selectedVersion = catalog.firmwareVersion;
+  ui.version.replaceChildren(new Option(selectedVersion + " (latest)", selectedVersion));
+  for (const version of Object.keys(catalog.archives ?? {})) ui.version.add(new Option(version, version));
+  updateDisplay();
   if (!navigator.serial) diags.push("Use desktop Chrome or Edge to flash over USB.");
 } catch (error) { diags.push(error.message); }
 updateSummary();
