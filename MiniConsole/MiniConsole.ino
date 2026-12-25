@@ -49,7 +49,7 @@ static_assert(BattleRadio::MAX_PACKET>=240,"Shared room packets fit the radio qu
 #endif
 
 constexpr int OLED_SDA = 9, OLED_SCL = 8;
-constexpr char FIRMWARE_VERSION[] = "v4.8";
+constexpr char FIRMWARE_VERSION[] = "v4.8.2";
 constexpr uint8_t SYSTEM_ITEM_COUNT = 4;
 enum Key : uint8_t { A, B, UP, RIGHT, LEFT, DOWN, KEY_COUNT };
 #ifdef MINICONSOLE_TFT114
@@ -84,7 +84,11 @@ enum GameId : uint8_t { SNAKE, BLOCKS, BREAKOUT, INVADERS, SOKOBAN, DOOM, MOTORW
 #ifdef MINICONSOLE_GAME_BOY
   GAME_BOY,
 #endif
-  SALVAGE, PINE_DIVIDE, GAME_COUNT
+  SALVAGE, PINE_DIVIDE,
+#ifdef MINICONSOLE_TFT114
+  SWITCHBACK,
+#endif
+  GAME_COUNT
 #ifdef MINICONSOLE_SNES
   , SNES = DOOM
 #endif
@@ -100,6 +104,9 @@ constexpr const char *GAME_NAMES[] = {"SNAKE", "TETRIS", "BREAKOUT", "INVADERS",
   , "GAME BOY"
 #endif
   , "FLIP 7", "OREGON TRAIL"
+#ifdef MINICONSOLE_TFT114
+  , "SWITCHBACK SPRINT"
+#endif
 };
 constexpr const char *GAME_GENRES[] = {"ARCADE", "PUZZLE", "ARCADE", "SHOOTER", "PUZZLE",
 #ifdef MINICONSOLE_SNES
@@ -112,6 +119,9 @@ constexpr const char *GAME_GENRES[] = {"ARCADE", "PUZZLE", "ARCADE", "SHOOTER", 
   , "GB / GAME BOY COLOR"
 #endif
   , "PUSH YOUR LUCK", "TRAIL SURVIVAL"
+#ifdef MINICONSOLE_TFT114
+  , "RACING"
+#endif
 };
 enum Screen : uint8_t {
   HOME, SETTINGS, CONTROLS, BUTTON_TEST, PLAYING, PAUSED, GAME_OVER,
@@ -125,18 +135,34 @@ enum Screen : uint8_t {
   , SNES_MENU, SNES_UPLOAD, SNES_PLAY, SNES_PAUSE
 #endif
   , CONSOLE_NAME, LIGHT_APP, SALVAGE_SCREEN, DECORATIVE_SCREEN
+#ifdef MINICONSOLE_TFT114
+  , RACE_SCREEN
+#endif
 };
 Screen screen = HOME;
 uint8_t menuItem = 0, settingItem = 0, speed = 1, controlsPage = 0;
 constexpr uint16_t SALVAGE_MASK = 1 << 10, PINE_MASK = 1 << 11;
-constexpr uint16_t availableGames = (((1 << SALVAGE) - 1) | SALVAGE_MASK | PINE_MASK)
+#ifdef MINICONSOLE_TFT114
+constexpr uint16_t RACE_MASK = 1 << 12, RACE_SELECTION_PRESENT = 1 << 15;
+#endif
+constexpr uint16_t availableGames = (((1 << SALVAGE) - 1) | SALVAGE_MASK | PINE_MASK
+#ifdef MINICONSOLE_TFT114
+    | RACE_MASK
+#endif
+    )
 #if defined(MINICONSOLE_NO_DOOM) && !defined(MINICONSOLE_SNES)
     & ~(1 << DOOM)
 #endif
     ;
 uint16_t visibleGames = availableGames;
 
-bool gameVisible(uint8_t id) { return id < GAME_COUNT && (visibleGames & (id == SALVAGE ? SALVAGE_MASK : id == PINE_DIVIDE ? PINE_MASK : 1 << id)); }
+bool gameVisible(uint8_t id) {
+  if (id >= GAME_COUNT) return false;
+#ifdef MINICONSOLE_TFT114
+  if (id == SWITCHBACK) return visibleGames & RACE_MASK;
+#endif
+  return visibleGames & (id == SALVAGE ? SALVAGE_MASK : id == PINE_DIVIDE ? PINE_MASK : 1 << id);
+}
 
 uint8_t visibleGameRank(uint8_t id) {
   uint8_t rank = 0;
@@ -805,8 +831,15 @@ void saveArcadeBest() {
 #include "WebPreset.h"
 #include "PartnersController.h"
 #include "SalvageController.h"
+#ifdef MINICONSOLE_TFT114
+#include "SwitchbackSprint.h"
+#include "SwitchbackController.h"
+#endif
 
 void startSelectedGame(uint32_t now) {
+#ifdef MINICONSOLE_TFT114
+  if (menuItem == SWITCHBACK) { SwitchbackApp::open(now); return; }
+#endif
   if(menuItem==PARTNERS){openPartners(now);return;}
   if (menuItem == SALVAGE) { SalvageApp::open(); return; }
   newBest = false;
@@ -1017,6 +1050,9 @@ void handleMotorwaysInput(uint32_t now) {
 #include "PineController.h"
 
 void handleInput(uint32_t now) {
+#ifdef MINICONSOLE_TFT114
+  if (screen == RACE_SCREEN) { SwitchbackApp::handle(now); return; }
+#endif
 #ifdef MINICONSOLE_SNES
   if (SnesMenu::handle(now)) return;
 #endif
@@ -1091,6 +1127,9 @@ void handleInput(uint32_t now) {
 #endif
       if(menuItem==PARTNERS)openPartners(now);
       else if(menuItem==SALVAGE)SalvageApp::open();
+#ifdef MINICONSOLE_TFT114
+      else if(menuItem==SWITCHBACK)SwitchbackApp::open(now);
+#endif
 #ifdef MINICONSOLE_GAME_BOY
       else if (menuItem == GAME_BOY) {
         EmulatorApp::refresh();
@@ -1501,6 +1540,9 @@ void drawCartridgeIcon(uint8_t id, int x, int y, uint32_t now) {
     0xA714,
 #endif
     0x4E7F, 0xD64B,
+#ifdef MINICONSOLE_TFT114
+    0x5F5D,
+#endif
   };
   static_assert(sizeof(colors) / sizeof(colors[0]) == GAME_COUNT, "One color per cartridge");
   displayInk(colors[id]);
@@ -1970,6 +2012,7 @@ void drawNewGameScreen(uint32_t now) {
 #ifdef MINICONSOLE_TFT114
 #include "TFTNativeUI.h"
 #include "TFTGames.h"
+#include "SwitchbackUI.h"
 #endif
 #include "MotorwaysUI.h"
 #include "BattleUI.h"
@@ -1993,7 +2036,7 @@ void render(uint32_t now) {
 #ifdef MINICONSOLE_SNES
       SnesMenu::render() ||
 #endif
-      PineUI::render() || SalvageUI::render() || PartnersUI::render(now) || BattleUI::render(now) || MotorwaysUI::render(now) || TFTGames::render(now) || TFTUI::render(now)) {
+      SwitchbackUI::render(now) || PineUI::render() || SalvageUI::render() || PartnersUI::render(now) || BattleUI::render(now) || MotorwaysUI::render(now) || TFTGames::render(now) || TFTUI::render(now)) {
     uint32_t transferStart=micros();oled.presentPhysical();
     transferMicros+=micros()-transferStart;++frameCount;return;
   }
@@ -2202,9 +2245,13 @@ void setup() {
   for (int i = 0; i < KEY_COUNT; ++i) pinMode(BUTTON_PINS[i], INPUT_PULLUP);
   storageReady = prefs.begin("miniconsole", false);
   loadWebPreset();
-  visibleGames = storageReady ? prefs.getUShort(WEB_GAMES_KEY, availableGames) & availableGames : availableGames;
+  const uint16_t savedGames = storageReady ? prefs.getUShort(WEB_GAMES_KEY, availableGames) : availableGames;
+  visibleGames = savedGames & availableGames;
   if (!visibleGames) visibleGames = availableGames;
   visibleGames |= SALVAGE_MASK | PINE_MASK; // Existing installer presets predate these cartridges.
+#ifdef MINICONSOLE_TFT114
+  if (!(savedGames & RACE_SELECTION_PRESENT)) visibleGames |= RACE_MASK; // Keep it visible with older installer presets.
+#endif
   if (!gameVisible(menuItem)) menuItem = nextVisibleGame(GAME_COUNT - 1, 1);
   loadConsoleName();
   ConsoleLight::load();
@@ -2411,6 +2458,10 @@ void loop() {
     displayReady = initializeDisplay();
   }
   // Request 60 fps; throughput is limited by the profile's buffered transfer.
+  uint32_t frameInterval = 16;
+#ifdef MINICONSOLE_TFT114
+  if (screen == RACE_SCREEN) frameInterval = 33;
+#endif
   // The old 33 ms limit held the display to 30 fps even when the bus was faster.
 #ifdef MINICONSOLE_GAME_BOY
   if (screen == GB_PLAY) {
@@ -2433,7 +2484,7 @@ void loop() {
     }
   } else
 #endif
-  if (displayReady && now - lastFrame >= 16) { lastFrame = now; render(now); }
+  if (displayReady && now - lastFrame >= frameInterval) { lastFrame = now; render(now); }
 #if defined(MINICONSOLE_USB_BENCH) && !defined(MINICONSOLE_HOST_TEST) && !defined(MINICONSOLE_NO_DOOM)
   if (doomDumpRequested && displayReady) { doomDumpRequested = false; dumpOLEDFrame(); }
 #endif

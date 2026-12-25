@@ -96,6 +96,19 @@ party conditions, supplies, money and the random state. Existing journeys load
 with starting crew health and basic additional supplies. The console's Speed
 setting sets the difficulty and winter deadline.
 
+### Switchback Sprint (TFT)
+
+Choose **Time Trial** to race Rail Yard solo and save your fastest lap. Choose
+**Host Race** on one console and **Join Race** on the other one to four
+consoles using v4.8.2. Guests press A to ready up and the host presses A to
+start a two-lap race. At the results, the host presses A once to race again
+with the same group.
+
+Left and Right steer, A accelerates, and B spends a boost charge. Save one for
+the yellow shortcut gate if you want to cut across the yard. Stay close behind
+another moving car to fill the draft meter and earn another charge. In solo
+play, Up pauses and Down restarts. Hold Up to leave a wireless race.
+
 ### Pocket Partners (two to four consoles, v4.8)
 
 The expanded version contains 32 rooms, four player slots, grabbing, colored keys,

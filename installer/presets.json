@@ -14,7 +14,8 @@
         "partners",
         "game-boy",
         "flip-7",
-        "oregon-trail"
+        "oregon-trail",
+        "switchback-sprint"
       ]
     },
     {
@@ -28,7 +29,8 @@
         "motorways",
         "partners",
         "flip-7",
-        "oregon-trail"
+        "oregon-trail",
+        "switchback-sprint"
       ]
     },
     {
@@ -45,7 +47,8 @@
       "games": [
         "tetris",
         "partners",
-        "flip-7"
+        "flip-7",
+        "switchback-sprint"
       ]
     },
     {
@@ -62,7 +65,8 @@
         "partners",
         "game-boy",
         "flip-7",
-        "oregon-trail"
+        "oregon-trail",
+        "switchback-sprint"
       ],
       "theme": "Evergreen"
     }

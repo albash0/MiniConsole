@@ -3,11 +3,13 @@ export const games = [
   ["invaders", "Invaders", 3], ["sokoban", "Sokoban", 4], ["snes", "SNES", 5],
   ["motorways", "Micro Motorways", 6], ["partners", "Pocket Partners (2–4 consoles)", 7],
   ["game-boy", "Game Boy / Color", 8], ["flip-7", "Flip 7", 10], ["oregon-trail", "Oregon Trail", 11],
+  ["switchback-sprint", "Switchback Sprint (2–5 consoles)", 12],
 ].map(([id, label, bit]) => ({ id, label, bit }));
 
 export const themes = ["Cyan", "Amber", "Violet", "Mint", "Mono", "Light",
   "Rose", "Lavender", "Sage", "Sky", "Peach", "Evergreen"];
-export const supportedGames = (display) => games.filter(({id}) => display === "tft" || !["game-boy", "snes"].includes(id));
+const tftOnly = new Set(["game-boy", "snes", "switchback-sprint"]);
+export const supportedGames = (display) => games.filter(({id}) => display === "tft" || !tftOnly.has(id));
 
 export function bundleFor(display, selected) {
   return display + "-full";
@@ -22,7 +24,7 @@ export function cleanPreset(value) {
   const title = typeof value?.title === "string" ? value.title.trim() : "";
   if (!title || title.length > 40 || !validDisplay || !Array.isArray(value?.games) ||
       !value.games.length || value.games.some((id) => !games.some((game) => game.id === id)) ||
-      (value.display === "oled" && !value.games.some((id) => !["game-boy", "snes"].includes(id))) ||
+      (value.display === "oled" && !value.games.some((id) => !tftOnly.has(id))) ||
       !/^[a-zA-Z0-9 _-]{0,10}$/.test(name)) {
     throw new Error("Each preset needs a title, at least one supported game, and a valid console name.");
   }

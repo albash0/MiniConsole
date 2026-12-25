@@ -39,7 +39,7 @@ uint16_t gameColor(int id) {
 #ifdef MINICONSOLE_GAME_BOY
     0xA714,
 #endif
-    0x4E7F,0xD64B,0x6B7F,0xFD45,0xFAAC};
+    0x4E7F,0xD64B,0x5F5D,0x6B7F,0xFD45,0xFAAC};
   return colors[id];
 }
 void icon(int id,int x,int y) {
@@ -96,6 +96,12 @@ void icon(int id,int x,int y) {
     c().fillTriangle(x+17,y+33,x+33,y+10,x+49,y+33,0x420C);
     c().fillRoundRect(x+11,y+24,25,12,4,color);
     c().fillCircle(x+16,y+37,4,TEXT); c().fillCircle(x+31,y+37,4,TEXT);
+  } else if (id==SWITCHBACK) {
+    c().fillRoundRect(x+7,y+1,30,43,5,0x4A72);
+    for(int i=0;i<4;++i)c().drawFastVLine(x+22,y+3+i*11,5,0xCDD9);
+    c().fillRoundRect(x+15,y+9,14,25,4,color);
+    c().fillRoundRect(x+17,y+15,10,6,2,BG);
+    c().drawFastHLine(x+17,y+28,10,0xF988);
   } else if(id==GAME_COUNT+REACTION) {
     c().fillTriangle(x+27,y,x+10,y+23,x+24,y+23,color);c().fillTriangle(x+17,y+39,x+35,y+16,x+22,y+16,color);
     c().drawCircle(x+6,y+34,7,TEXT);c().drawCircle(x+39,y+34,7,TEXT);small(x+4,y+31,"A",TEXT);small(x+37,y+31,"B",TEXT);
@@ -117,9 +123,9 @@ void library(bool party) {
   icon(id,22,47);
   const char *title=party?PARTY_NAMES[partyItem]:GAME_NAMES[menuItem];
   const GFXfont *font=textWidth(title,&FreeSansBold12pt7b)>139?&FreeSansBold9pt7b:&FreeSansBold12pt7b;
-  if(!party&&(menuItem==MOTORWAYS||menuItem==PARTNERS)){text(85,49,menuItem==PARTNERS?"POCKET":"MICRO",TEXT,&FreeSansBold9pt7b);text(85,69,menuItem==PARTNERS?"PARTNERS":"MOTORWAYS",TEXT,&FreeSansBold9pt7b);}
+  if(!party&&(menuItem==MOTORWAYS||menuItem==PARTNERS||menuItem==SWITCHBACK)){text(85,49,menuItem==SWITCHBACK?"SWITCHBACK":menuItem==PARTNERS?"POCKET":"MICRO",TEXT,&FreeSansBold9pt7b);text(85,69,menuItem==SWITCHBACK?"SPRINT":menuItem==PARTNERS?"PARTNERS":"MOTORWAYS",TEXT,&FreeSansBold9pt7b);}
   else text(85,60,title,TEXT,font);
-  text(85,(!party&&(menuItem==MOTORWAYS||menuItem==PARTNERS))?86:81,party?(partyItem==REACTION?"Two players":partyItem==HIGH_LOW?"Ace high":"Random fuse"):GAME_GENRES[menuItem],UITheme::lightness(BG)>150?ACCENT:gameColor(id));
+  text(85,(!party&&(menuItem==MOTORWAYS||menuItem==PARTNERS||menuItem==SWITCHBACK))?86:81,party?(partyItem==REACTION?"Two players":partyItem==HIGH_LOW?"Ace high":"Random fuse"):GAME_GENRES[menuItem],UITheme::lightness(BG)>150?ACCENT:gameColor(id));
   if(party)snprintf(line,sizeof(line),"LEFT / RIGHT TO BROWSE");
 #ifdef MINICONSOLE_SNES
   else if(menuItem==SNES)snprintf(line,sizeof(line),"WI-FI ROM UPLOAD");
@@ -129,12 +135,13 @@ void library(bool party) {
   else if(menuItem==PARTNERS)snprintf(line,sizeof(line),"2-4 CONSOLES / 32 ROOMS");
   else if(menuItem==SALVAGE)snprintf(line,sizeof(line),"2-5 PLAYERS / LOCAL OR LINK");
   else if(menuItem==PINE_DIVIDE)snprintf(line,sizeof(line),"5 TRAIL LEGS");
+  else if(menuItem==SWITCHBACK)snprintf(line,sizeof(line),"SOLO / 2-5 WIRELESS");
 #ifdef MINICONSOLE_GAME_BOY
   else if(menuItem==GAME_BOY)snprintf(line,sizeof(line),"WI-FI ROM UPLOAD");
 #endif
   else if(menuItem==SOKOBAN)snprintf(line,sizeof(line),"%u / 10 COMPLETE",sokoSolved);
   else snprintf(line,sizeof(line),"BEST %lu",(unsigned long)(menuItem==SNAKE?best:menuItem==BLOCKS?blocksBest:menuItem==BREAKOUT?breakoutBest:menuItem==MOTORWAYS?motorBest:invadersBest));
-  small(85,(!party&&(menuItem==MOTORWAYS||menuItem==PARTNERS))?95:91,line);
+  small(85,(!party&&(menuItem==MOTORWAYS||menuItem==PARTNERS||menuItem==SWITCHBACK))?95:91,line);
   int total=libraryPages(),start=(240-(total-1)*13)/2;
   for(int i=0;i<total;++i)c().fillCircle(start+i*13,112,i==page-1?3:1,i==page-1?ACCENT:BORDER);
   const char *hint = "A: PLAY   B: SYSTEM";
@@ -284,6 +291,7 @@ void controls() {
   else if (controlsPage==GAME_BOY){lines[0]="D-pad, A and B in games";lines[1]="Hold A+B for game menu";lines[2]="Start and Select in menu";lines[3]="Save & exit to close ROM";}
 #endif
   else if (controlsPage == PINE_DIVIDE){lines[0]="Reach Alder Basin before snow";lines[1]="D-pad selects routes and actions";lines[2]="A: choose    B: pause and save";lines[3]="Hunt, trade and treat travelers";}
+  else if (controlsPage == SWITCHBACK){lines[0]="L/R: steer    A: accelerate";lines[1]="Spend B boost at yellow gate";lines[2]="Release A to coast in turns";lines[3]="Race solo or link 2-5 consoles";}
   else if (controlsPage == SALVAGE) {lines[0]="A: hit    B: stay";lines[1]="A duplicate loses the pot";lines[2]="First to 200; seven for a bonus";lines[3]="Hold B to leave a hand";}
   else if(controlsPage==SOKOBAN){lines[0]="D-pad: walk / push boxes";lines[1]="Put each box on a target";lines[2]="A: undo   B: pause / save";lines[3]="Paused Left: restart level";}
   else {lines[0]="Left/Right: move";lines[1]=controlsPage==BREAKOUT?"A: serve the ball":"Hold A: fire";lines[2]="B: pause and save";lines[3]="Paused: A resume, B home";}

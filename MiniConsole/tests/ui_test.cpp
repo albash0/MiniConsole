@@ -37,6 +37,9 @@ int main(int argc, char **argv) {
     menuItem = i; changeScreen(HOME);
     dump(GAME_NAMES[i]);
     press(A, 1000);
+#ifdef MINICONSOLE_TFT114
+    if(i==SWITCHBACK){assert(screen==RACE_SCREEN);dump("switchback");press(UP,1025);press(B,1050);assert(screen==HOME);continue;}
+#endif
     if(i==PARTNERS){assert(screen==PARTNERS_ROOM&&partnersChoosing);dump("partners_lobby");press(B,1050);assert(screen==HOME);continue;}
     if(i==SALVAGE){assert(screen==SALVAGE_SCREEN&&SalvageApp::choosing);dump("salvage_setup");press(B,1050);assert(screen==HOME);continue;}
     assert(screen == (i == BLOCKS ? BLOCKS_READY : NEW_READY));

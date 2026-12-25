@@ -1,4 +1,4 @@
-import { cleanPreset, games, supportedGames, themes } from "./presets.mjs?v=4.7.1";
+import { cleanPreset, games, supportedGames, themes } from "./presets.mjs?v=4.8.2";
 
 export const PRESET_MARKER = new TextEncoder().encode("MCPRESETv1::DATA");
 export const bytesToHex = (bytes) => Array.from(bytes, (v) => v.toString(16).padStart(2, "0")).join("");
@@ -30,8 +30,10 @@ function imageSegments(data) {
 export async function personalizeImage(original, request, id = crypto.getRandomValues(new Uint32Array(1))[0] || 1) {
   const options = cleanPreset(request);
   const allowed = supportedGames(options.display);
-  const mask = allowed.reduce((bits, game) => bits | (options.games.includes(game.id) ? 1 << game.bit : 0), 0);
-  if (!mask) throw new Error("Select at least one game for this display.");
+  const selectedGames = allowed.reduce((bits, game) => bits | (options.games.includes(game.id) ? 1 << game.bit : 0), 0);
+  if (!selectedGames) throw new Error("Select at least one game for this display.");
+  // Distinguish an explicit Switchback choice from older stored game selections.
+  const mask = options.display === "tft" ? selectedGames | (1 << 15) : selectedGames;
 
   const data = original.slice();
   const { segments, digestAt } = imageSegments(data);

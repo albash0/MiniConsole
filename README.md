@@ -1,6 +1,8 @@
 # MiniConsole
 
-**Latest firmware: v4.8.** [Open the USB web installer](https://albash0.github.io/MiniConsole/).
+**Latest firmware: v4.8.2.** [Open the USB web installer](https://albash0.github.io/MiniConsole/).
+Switchback Sprint on TFT adds two-lap races for 2–5 consoles over ESP-NOW, drafting for boost, and one-button rematches. Solo Time Trial remains available.
+
 Includes the expanded trail game, refreshed card interface and 2–5-player card
 multiplayer. Pocket Partners and the card game now share the Crown/Caboose-derived
 wireless room engine. All peers should use v4.8. Pocket Partners now supports 2–4 consoles and 32 rooms, with repaired world snapshots and input handling. SNES replaces Doom on TFT;

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
-import { bundleFor, cleanPreset, encodePresets, readPresets } from "./presets.mjs";
+import { bundleFor, cleanPreset, encodePresets, readPresets, supportedGames } from "./presets.mjs";
 import { bytesToHex, personalizeImage, PRESET_MARKER, sha256 } from "./image.mjs";
 import { planFlash } from "./flash.mjs";
 
@@ -39,7 +39,7 @@ for (const [key, bundle] of Object.entries(catalog.bundles)) {
     const at = Buffer.from(image).indexOf(PRESET_MARKER) + PRESET_MARKER.length;
     const record = new DataView(image.buffer, at, 20);
     assert.equal(record.getUint32(0, true), 0x12345678);
-    assert.equal(record.getUint16(4, true), (bundle.display === "tft" ? (1 << 5) : 0) | (1 << 10) | (1 << 11));
+    assert.equal(record.getUint16(4, true), (bundle.display === "tft" ? (1 << 5) | (1 << 15) : 0) | (1 << 10) | (1 << 11));
     assert.equal(record.getUint8(6), bundle.display === "tft" ? 111 : 107);
     assert.equal(new TextDecoder().decode(image.subarray(at + 8, at + 13)), name);
     assert.deepEqual(await sha256(image.subarray(0, -32)), image.subarray(-32));
@@ -64,7 +64,7 @@ test("updates use compatible layout and leave other partitions alone", async () 
 });
 
 test("v4.7 game IDs, retired-preset migration and wireless entries", () => {
-  assert.equal(catalog.firmwareVersion,"v4.8");
+  assert.equal(catalog.firmwareVersion,"v4.8.2");
   assert.equal(Object.keys(catalog.bundles).length,2);
   assert.deepEqual(cleanPreset({title:"Old",games:["doom","crown"]}).games,["snes","partners"]);
   assert.throws(() => cleanPreset({title:"OLED",display:"oled",games:["snes","game-boy"]}));
@@ -79,4 +79,16 @@ test("Evergreen installer preset retains its firmware theme ID", async () => {
   const at=Buffer.from(image).indexOf(PRESET_MARKER)+PRESET_MARKER.length;
   assert.equal(image[at+7],11);
   assert.equal(image[at+6]&4,4);
+});
+
+
+test("Switchback Sprint is selectable on TFT only", async () => {
+  assert.ok(supportedGames("tft").some(({id}) => id === "switchback-sprint"));
+  assert.ok(!supportedGames("oled").some(({id}) => id === "switchback-sprint"));
+  const catalogPresets = readPresets(JSON.parse(await readFile(new URL("presets.json", dist), "utf8")));
+  assert.ok(catalogPresets.find(p => p.title === "Play together").games.includes("switchback-sprint"));
+  const original = new Uint8Array(await readFile(new URL(catalog.bundles["tft-full"].app.path, dist)));
+  const image = await personalizeImage(original, {...bootChoice("tft"), games:["switchback-sprint"]}, 42);
+  const at = Buffer.from(image).indexOf(PRESET_MARKER) + PRESET_MARKER.length;
+  assert.equal(new DataView(image.buffer, at).getUint16(4, true), (1 << 15) | (1 << 12));
 });
