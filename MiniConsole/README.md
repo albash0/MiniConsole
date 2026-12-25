@@ -96,30 +96,20 @@ party conditions, supplies, money and the random state. Existing journeys load
 with starting crew health and basic additional supplies. The console's Speed
 setting sets the difficulty and winter deadline.
 
-### Pocket Partners (two consoles)
+### Pocket Partners (two to four consoles, v4.8)
 
-Select **Pocket Partners** from the library. Choose **Host** on one console and
-**Join** on the other and press A to open. The guest presses A to ready up;
-the host presses A to start once the guest is ready. Saved console names and
-the same room code confirm the pair. No router is required. Coral is the host, cyan is the
-joining player; a small arrow identifies your character.
+The expanded version contains 32 rooms, four player slots, grabbing, colored keys,
+and the new level mechanics. In setup, Up/Down selects Role, Room or Players;
+Left/Right changes the selection. The host chooses 2, 3 or 4 players. Open the
+room on every console, ready the guests, then press A on the host to start when
+all selected seats are filled and ready. Names identify each seat.
 
-- Left/Right: walk. A: jump (release between jumps).
-- Hold B while walking against a crate to push it.
-- Up: pause or resume both consoles. While paused, A resumes, Down retries the
-  room, and B returns both players to the library.
-- Reach a shared key and get both characters into the doorway. Stand on your
-  partner to reach higher platforms; pressure plates can be held by a player
-  or crate. A short gate grace period allows safe passage.
-- A after a fall restarts the room for both. A after clearing advances both.
-
-Ten original single-screen rooms introduce stacking, switch relays, crate
-weights, gaps and a final combined puzzle. Completed rooms unlock for replay;
-Up/Down selects an unlocked starting room before hosting. Unlocks persist in a
-separate NVS key (`pocketLevel`) and do not replace solo checkpoints. The host
-runs fixed-step shared physics; clients send repeated input counters and receive
-world snapshots. Brief link stalls freeze the simulation. A 15-second outage
-shows Link Lost. Pause/exit/retry apply to both players.
+Left/Right moves, A jumps, and holding B while moving pushes/grabs. Up pauses both
+(or all) consoles; A resumes, Down retries while paused, and B leaves while paused.
+The host owns physics and all guests receive the same world. Brief disconnects
+freeze play and preserve seats. Every participating console must use this build:
+Partners now uses PP04 and the shared radio packet size is 240 bytes, so the card
+game also requires matching updated peers.
 
 ### Flip 7
 

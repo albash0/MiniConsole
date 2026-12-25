@@ -10,7 +10,7 @@
 // staggered guest heartbeats, CRC, stale freeze and reconnect grace period.
 namespace ConsoleRoom {
 using ConsoleIdentity::NAME_SIZE;
-constexpr uint8_t PLAYERS=5, NONE=PLAYERS, PACKET_SIZE=160;
+constexpr uint8_t PLAYERS=5, NONE=PLAYERS, PACKET_SIZE=240;
 constexpr uint8_t ROSTER=20, SLOT_SIZE=17, PAYLOAD=ROSTER+PLAYERS*SLOT_SIZE;
 constexpr uint8_t DATA_SIZE=PACKET_SIZE-PAYLOAD-4;
 enum Phase:uint8_t { Lobby, Countdown, Playing, Finished, Closed };
@@ -25,7 +25,7 @@ struct Room {
   Seat seats[PLAYERS];
   uint8_t snapshot[DATA_SIZE]{}, inputs[PLAYERS][DATA_SIZE]{};
   uint32_t room=0,token=0,sequence=0,hostSequence=0,heard=0,selectedAt=0,deadline=0;
-  uint8_t hostMac[6]{},ready=0,local=NONE,countdown=0,epoch=0,capacity=PLAYERS;
+  uint8_t hostMac[6]{},ready=0,local=NONE,countdown=0,epoch=0,capacity=PLAYERS,minimum=2;
   char name[NAME_SIZE]{}, magic[4]{};
   Phase phase=Lobby;
   bool host=false,frozen=false,localReady=false,leaving=false,startEvent=false;
@@ -37,7 +37,7 @@ struct Room {
   }
   uint8_t active()const {uint8_t mask=0;for(int i=0;i<capacity;++i)if(seats[i].token)mask|=1<<i;return mask;}
   uint8_t players()const {uint8_t n=0;for(int i=0;i<capacity;++i)n+=seats[i].token!=0;return n;}
-  bool canStart()const{return players()>=2&&ready==active();}
+  bool canStart()const{return players()>=minimum&&ready==active();}
   void action(uint32_t now) {
     if(host&&phase==Finished){phase=Lobby;ready=1;++epoch;frozen=false;memset(snapshot,0,sizeof(snapshot));memset(inputs,0,sizeof(inputs));for(auto &s:seats)s.ack=0;}
     else if(host&&phase==Lobby&&canStart()){phase=Countdown;countdown=30;deadline=now+3000;}

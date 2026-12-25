@@ -2,100 +2,1232 @@
 #include <stdint.h>
 #include <string.h>
 
-// Shared, fixed-step world. Positions are sixteenths of a pixel, 33 ms per tick.
+// Pocket Partners — Pico Park style co-op expansion.
+// 2–4 players, expanded single-screen levels, grab/rope, moving platforms,
+// fans, ice, one-way platforms, breakable blocks, colored keys/doors.
+// Fixed-step host-authoritative physics at 33 ms per tick.
 namespace PocketPartners {
-constexpr int W=20,H=9,TILE=12,FP=16,PW=8,PH=10,LEVELS=10;
-enum Tile:uint8_t { AIR,WALL,SPIKE,KEY,EXIT,PLATE,GATE };
-enum Stage:uint8_t { PLAY,FAILED,CLEARED,COMPLETE,CLOSED };
-enum Control:uint8_t { MOVE_LEFT=1,MOVE_RIGHT=2,PUSH=4 };
-struct Body {int16_t x=0,y=0,vx=0,vy=0;bool grounded=false;int8_t support=-1;};
-struct Input {uint8_t held=0,jump=0,pause=0,retry=0,quit=0;};
-struct Game {
- Body players[2],crates[2];uint8_t tiles[H][W]{};
- uint8_t level=0,crateCount=0;Stage stage=PLAY;bool key=false,gate=false;
- uint8_t coyote[2]{},jumpBuffer[2]{};
- uint16_t deaths=0,gateGrace=0;uint32_t ticks=0;
- static const char *name(int i){static const char *n[]={"Meet your partner","A little boost","Switch relay","Heavy lifting","Leap together","Two weights","Up and over","The high road","Mind the gap","Better together"};return n[i%LEVELS];}
- static const char *hint(int i){static const char *h[]={"Find the key. Both reach the door.","Stand on your partner for a boost.","Hold either plate for your partner.","Hold B and walk to push the crate.","Release A between jumps.","Put a crate on each pressure plate.","Climb the steps. Share the key.","A partner makes a good step.","Leave the crate on the plate.","Get the high key, then meet at exit."};return h[i%LEVELS];}
- void tile(int x,int y,Tile t){if(x>=0&&x<W&&y>=0&&y<H)tiles[y][x]=t;}
- void platform(int x,int y,int n){for(int i=0;i<n;++i)tile(x+i,y,WALL);}
- void barrier(int x){tile(x,6,GATE);tile(x,7,GATE);}
- void crate(int x){Body &b=crates[crateCount++];b=Body{};b.x=x*TILE*FP;b.y=(96-TILE)*FP;}
- void load(uint8_t n,bool keepDeaths=false){
-  uint16_t d=keepDeaths?deaths:0;*this=Game{};deaths=d;level=n<LEVELS?n:0;
-  platform(0,8,W);for(int y=0;y<8;++y){tile(0,y,WALL);tile(19,y,WALL);}
-  players[0].x=24*FP;players[1].x=40*FP;for(auto &p:players){p.y=86*FP;p.grounded=true;}
-  tile(18,7,EXIT);tile(10,7,KEY);
-  switch(level){
-   case 1:tile(10,7,AIR);platform(8,5,4);tile(10,4,KEY);break;
-   case 2:tile(6,7,PLATE);tile(15,7,PLATE);barrier(13);break;
-   case 3:tile(10,7,PLATE);tile(16,7,KEY);barrier(14);crate(7);break;
-   case 4:for(int x=9;x<=11;++x)tile(x,8,SPIKE);tile(10,7,AIR);tile(16,7,KEY);break;
-   case 5:tile(6,7,PLATE);tile(10,7,PLATE);tile(16,7,KEY);barrier(14);crate(5);crate(9);break;
-   case 6:tile(10,7,AIR);platform(6,6,3);platform(10,5,3);platform(13,3,3);tile(14,2,KEY);break;
-   case 7:tile(10,7,AIR);platform(6,6,3);platform(10,4,4);tile(12,3,KEY);break;
-   case 8:tile(10,7,AIR);tile(6,7,PLATE);crate(5);barrier(9);for(int x=12;x<=13;++x)tile(x,8,SPIKE);tile(16,7,KEY);break;
-   case 9:tile(10,7,AIR);platform(6,6,3);platform(9,3,4);tile(10,2,KEY);tile(4,7,PLATE);tile(17,7,PLATE);barrier(15);crate(5);break;
-  }
- }
- static bool overlap(int x,int y,int w,int h,int a,int b,int aw,int ah){return x<a+aw&&x+w>a&&y<b+ah&&y+h>b;}
- bool solid(int x,int y)const{if(x<0||x>=W||y<0)return true;if(y>=H)return false;return tiles[y][x]==WALL||(tiles[y][x]==GATE&&!gate);}
- bool terrain(int x,int y,int w,int h)const{
-  for(int r=y/(TILE*FP);r<=(y+h-1)/(TILE*FP);++r)for(int c=x/(TILE*FP);c<=(x+w-1)/(TILE*FP);++c)if(solid(c,r))return true;
-  return x<TILE*FP||x+w>19*TILE*FP||y<0;
- }
- bool crateFits(int id,int x,int y)const{
-  if(terrain(x,y,TILE*FP,TILE*FP))return false;
-  for(int i=0;i<crateCount;++i)if(i!=id&&overlap(x,y,TILE*FP,TILE*FP,crates[i].x,crates[i].y,TILE*FP,TILE*FP))return false;
-  for(const auto &p:players)if(overlap(x,y,TILE*FP,TILE*FP,p.x,p.y,PW*FP,PH*FP))return false;
-  return true;
- }
- bool blocked(int id,int x,int y,bool push,int dx){
-  if(terrain(x,y,PW*FP,PH*FP))return true;
-  for(int i=0;i<crateCount;++i)if(overlap(x,y,PW*FP,PH*FP,crates[i].x,crates[i].y,TILE*FP,TILE*FP)){
-   if(!push||!dx||!crateFits(i,crates[i].x+dx,crates[i].y))return true;
-   crates[i].x+=dx;
-  }
-  const auto &p=players[1-id];return overlap(x,y,PW*FP,PH*FP,p.x,p.y,PW*FP,PH*FP);
- }
- static int clamp(int v,int lo,int hi){return v<lo?lo:v>hi?hi:v;}
- void horizontal(int id,int dx,bool push){
-  Body &p=players[id];int start=p.x;
-  while(dx){int step=clamp(dx,-FP,FP);if(blocked(id,p.x+step,p.y,push,step))break;p.x+=step;dx-=step;}
-  // A rider is carried unless a ceiling or wall prevents it.
-  Body &r=players[1-id];if(r.support==id){int d=p.x-start;if(!terrain(r.x+d,r.y,PW*FP,PH*FP)){bool ok=true;for(int i=0;i<crateCount;++i)if(overlap(r.x+d,r.y,PW*FP,PH*FP,crates[i].x,crates[i].y,TILE*FP,TILE*FP))ok=false;if(ok)r.x+=d;}}
- }
- void vertical(int id){
-  Body &p=players[id];p.grounded=false;p.support=-1;int dy=p.vy;
-  while(dy){int step=clamp(dy,-FP,FP);if(blocked(id,p.x,p.y+step,false,0)){if(step>0){p.grounded=true;const auto &q=players[1-id];if(p.y+PH*FP<=q.y&&p.y+PH*FP+FP>=q.y)p.support=1-id;}p.vy=0;break;}p.y+=step;dy-=step;}
- }
- bool touches(const Body &p,int x,int y)const{return overlap(p.x,p.y,PW*FP,PH*FP,x*TILE*FP,y*TILE*FP,TILE*FP,TILE*FP);}
- bool pressure(int x,int y)const{
-  int a=x*TILE*FP,b=(y+1)*TILE*FP;
-  for(const auto &p:players)if(p.x+PW*FP>a&&p.x<a+TILE*FP&&p.y+PH*FP>=b-FP&&p.y+PH*FP<=b+FP)return true;
-  for(int i=0;i<crateCount;++i){const auto &c=crates[i];if(c.x+TILE*FP>a&&c.x<a+TILE*FP&&c.y+TILE*FP>=b-FP&&c.y+TILE*FP<=b+FP)return true;}
-  return false;
- }
- void switches(){
-  int total=0,down=0;for(int y=0;y<H;++y)for(int x=0;x<W;++x)if(tiles[y][x]==PLATE){++total;down+=pressure(x,y);}
-  bool active=total&&(level==5?down==total:down>0);if(active)gateGrace=45;else if(gateGrace)--gateGrace;
-  bool occupied=false;for(int y=0;y<H;++y)for(int x=0;x<W;++x)if(tiles[y][x]==GATE){for(const auto &p:players)occupied|=touches(p,x,y);for(int i=0;i<crateCount;++i)occupied|=overlap(crates[i].x,crates[i].y,TILE*FP,TILE*FP,x*TILE*FP,y*TILE*FP,TILE*FP,TILE*FP);}
-  gate=gateGrace||occupied; // Never close a gate through a player or crate.
- }
- void step(const Input in[2],const bool jump[2]){
-  if(stage!=PLAY)return;++ticks;switches();
-  for(int i=0;i<2;++i){auto &p=players[i];if(p.grounded)coyote[i]=4;else if(coyote[i])--coyote[i];if(jump[i])jumpBuffer[i]=4;else if(jumpBuffer[i])--jumpBuffer[i];if(jumpBuffer[i]&&coyote[i]){p.vy=-69;p.grounded=false;p.support=-1;coyote[i]=jumpBuffer[i]=0;}p.vx=((in[i].held&MOVE_RIGHT)?32:0)-((in[i].held&MOVE_LEFT)?32:0);horizontal(i,p.vx,in[i].held&PUSH);}
-  // Bottom player moves first so a rider cannot be pushed inside them.
-  int first=players[0].y>=players[1].y?0:1;
-  for(int n=0;n<2;++n){int i=n?1-first:first;players[i].vy=clamp(players[i].vy+5,-80,80);vertical(i);}
-  for(int i=0;i<crateCount;++i){auto &c=crates[i];c.vy=clamp(c.vy+5,0,80);int dy=c.vy;while(dy){int s=clamp(dy,0,FP);if(!crateFits(i,c.x,c.y+s)){c.vy=0;break;}c.y+=s;dy-=s;}}
-  for(int i=0;i<crateCount;++i)if(crates[i].y>112*FP)stage=FAILED;
-  switches();bool atExit[2]={false,false};
-  for(int i=0;i<2;++i){const auto &p=players[i];if(p.y>112*FP)stage=FAILED;
-   for(int y=0;y<H;++y)for(int x=0;x<W;++x){if(tiles[y][x]==KEY&&touches(p,x,y))key=true;if(tiles[y][x]==SPIKE&&touches(p,x,y))stage=FAILED;if(tiles[y][x]==EXIT&&touches(p,x,y))atExit[i]=true;}}
-  // Both can occupy the doorway vertically (stacked) or side by side nearby.
-  for(int i=0;i<2;++i)if(overlap(players[i].x,players[i].y,PW*FP,PH*FP,207*FP,79*FP,21*FP,17*FP))atExit[i]=true;
-  if(stage==FAILED){++deaths;return;}if(key&&atExit[0]&&atExit[1])stage=level==LEVELS-1?COMPLETE:CLEARED;
- }
+constexpr int MAX_PLAYERS = 4;
+constexpr int MAX_CRATES = 4;
+constexpr int MAX_MOVERS = 4;
+constexpr int MAX_FANS = 4;
+constexpr int W = 30, H = 12, TILE = 12, FP = 16;
+constexpr int PW = 8, PH = 10;
+constexpr int LEVELS = 32;
+constexpr int WORLDS = 4;
+
+// Rope/grab constants
+constexpr int GRAB_RANGE = 2 * TILE * FP;      // max distance to initiate grab
+constexpr int ROPE_MAX = 3 * TILE * FP;        // max rope length while grabbing
+constexpr int ROPE_SLACK = TILE * FP;          // slack before pulling starts
+constexpr int GRAB_PULL = 20;                  // pull strength per tick
+constexpr int THROW_IMPULSE = 40;              // impulse when releasing grab
+
+enum Tile : uint8_t {
+  AIR = 0,
+  WALL = 1,
+  SPIKE = 2,
+  KEY = 3,
+  EXIT = 4,
+  PLATE = 5,
+  GATE = 6,
+  MOVING = 7,       // moving platform (carries players)
+  FAN = 8,          // wind fan (blows players)
+  ICE = 9,          // slippery ice (low friction)
+  ONE_WAY = 10,     // one-way platform (solid from top, passable from below)
+  BREAKABLE = 11,   // breakable block (crate falling on it breaks it)
+  CKEY1 = 12, CKEY2 = 13, CKEY3 = 14, CKEY4 = 15,  // colored keys
+  CDOOR1 = 16, CDOOR2 = 17, CDOOR3 = 18, CDOOR4 = 19,  // colored doors
 };
+
+enum Stage : uint8_t { PLAY, FAILED, CLEARED, COMPLETE, CLOSED };
+
+enum Control : uint8_t { MOVE_LEFT = 1, MOVE_RIGHT = 2, PUSH = 4, GRAB = 8 };
+
+struct Body {
+  int16_t x = 0, y = 0, vx = 0, vy = 0;
+  bool grounded = false;
+  int8_t support = -1;      // player index carrying this one (stacking)
+  int8_t grabbedBy = -1;    // player index grabbing this one
+  int8_t grabTarget = -1;   // player index this one is grabbing (-1 = none)
+  int16_t grabDist = 0;     // current rope distance
+  uint8_t faceDir = 1;      // 1 = right, 0 = left
+  bool onIce = false;
+};
+
+struct Input {
+  uint8_t held = 0, jump = 0, pause = 0, retry = 0, quit = 0;
+};
+
+struct MovingPlat {
+  int16_t x = 0, y = 0;     // position (FP units)
+  int8_t w = 1;             // width in tiles
+  int8_t dx = 1, dy = 0;    // direction
+  int16_t range = 0;        // travel range in FP
+  int16_t traveled = 0;     // distance traveled (0..range, then reverse)
+  int16_t startX = 0, startY = 0;
+};
+
+struct Fan {
+  int16_t x = 0, y = 0, w = 0, h = 0;  // area (FP units)
+  int8_t dirX = 1, dirY = 0;           // wind direction
+  int16_t strength = 16;               // force per tick
+};
+
+struct Game {
+  Body players[MAX_PLAYERS];
+  Body crates[MAX_CRATES];
+  uint8_t tiles[H][W]{};
+  uint8_t playerCount = 2;
+  uint8_t crateCount = 0;
+  uint8_t level = 0;
+  Stage stage = PLAY;
+  bool key = false;
+  bool gate = false;
+  uint8_t ckeys[4] = {};          // colored keys collected (bitmask per color)
+  uint8_t coyote[MAX_PLAYERS]{};
+  uint8_t jumpBuffer[MAX_PLAYERS]{};
+  uint16_t deaths = 0, gateGrace = 0;
+  uint32_t ticks = 0;
+  MovingPlat movers[MAX_MOVERS];
+  uint8_t moverCount = 0;
+  Fan fans[MAX_FANS];
+  uint8_t fanCount = 0;
+
+  static const char *name(int i);
+  static const char *hint(int i);
+  static const char *worldName(int w);
+
+  void tile(int x, int y, Tile t) {
+    if (x >= 0 && x < W && y >= 0 && y < H) tiles[y][x] = t;
+  }
+  void platform(int x, int y, int n) { for (int i = 0; i < n; ++i) tile(x + i, y, WALL); }
+  void barrier(int x) { tile(x, H - 2, GATE); tile(x, H - 1, GATE); }
+
+  void crate(int x, int y) {
+    Body &b = crates[crateCount++];
+    b = Body{};
+    b.x = x * TILE * FP;
+    b.y = y * TILE * FP;
+  }
+
+  void load(uint8_t n, bool keepDeaths = false);
+
+  // Collision / physics
+  static bool overlap(int x, int y, int w, int h, int a, int b, int aw, int ah) {
+    return x < a + aw && x + w > a && y < b + ah && y + h > b;
+  }
+  bool solid(int x, int y) const {
+    if (x < 0 || x >= W || y < 0) return true;
+    if (y >= H) return false;
+    uint8_t t = tiles[y][x];
+    return t == WALL || t == MOVING || t == ONE_WAY ||
+           (t == GATE && !gate) ||
+           (t >= CDOOR1 && t <= CDOOR4 && !cDoorOpen(t));
+  }
+  bool cDoorOpen(uint8_t t) const {
+    int idx = int(t) - int(CDOOR1);
+    return idx >= 0 && idx < 4 && (ckeys[idx] & 1);
+  }
+  bool terrain(int x, int y, int w, int h, bool ignoreOneWay = false) const {
+    for (int r = y / (TILE * FP); r <= (y + h - 1) / (TILE * FP); ++r)
+      for (int c = x / (TILE * FP); c <= (x + w - 1) / (TILE * FP); ++c)
+        if (solid(c, r)) return true;
+    if (!ignoreOneWay) {
+      int bottom = (y + h - 1) / (TILE * FP);
+      for (int c = x / (TILE * FP); c <= (x + w - 1) / (TILE * FP); ++c)
+        if (oneWay(c, bottom) && y + h <= bottom * TILE * FP + FP) return true;
+    }
+    return x < TILE * FP || x + w > (W - 1) * TILE * FP || y < 0;
+  }
+  bool oneWay(int x, int y) const {
+    if (x < 0 || x >= W || y < 0 || y >= H) return false;
+    return tiles[y][x] == ONE_WAY;
+  }
+  bool crateFits(int id, int x, int y) const {
+    if (terrain(x, y, TILE * FP, TILE * FP)) return false;
+    for (int i = 0; i < crateCount; ++i)
+      if (i != id && overlap(x, y, TILE * FP, TILE * FP, crates[i].x, crates[i].y, TILE * FP, TILE * FP)) return false;
+    for (int i = 0; i < playerCount; ++i)
+      if (overlap(x, y, TILE * FP, TILE * FP, players[i].x, players[i].y, PW * FP, PH * FP)) return false;
+    return true;
+  }
+  bool blocked(int id, int x, int y, bool push, int dx) {
+    if (terrain(x, y, PW * FP, PH * FP)) return true;
+    for (int i = 0; i < crateCount; ++i)
+      if (overlap(x, y, PW * FP, PH * FP, crates[i].x, crates[i].y, TILE * FP, TILE * FP)) {
+        if (!push || !dx || !crateFits(i, crates[i].x + dx, crates[i].y)) return true;
+        crates[i].x += dx;
+      }
+    for (int i = 0; i < playerCount; ++i)
+      if (i != id && overlap(x, y, PW * FP, PH * FP, players[i].x, players[i].y, PW * FP, PH * FP)) return true;
+    return false;
+  }
+  static int clamp(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
+
+  void horizontal(int id, int dx, bool push) {
+    Body &p = players[id];
+    int start = p.x;
+    while (dx) {
+      int step = clamp(dx, -FP, FP);
+      if (blocked(id, p.x + step, p.y, push, step)) break;
+      p.x += step;
+      dx -= step;
+    }
+    int moved = p.x - start;
+    p.faceDir = moved > 0 ? 1 : (moved < 0 ? 0 : p.faceDir);
+
+    // Carry riders (stacking)
+    for (int r = 0; r < playerCount; ++r) {
+      if (r == id) continue;
+      if (players[r].support == id) {
+        int d = p.x - start;
+        if (!terrain(players[r].x + d, players[r].y, PW * FP, PH * FP)) {
+          bool ok = true;
+          for (int i = 0; i < crateCount; ++i)
+            if (overlap(players[r].x + d, players[r].y, PW * FP, PH * FP, crates[i].x, crates[i].y, TILE * FP, TILE * FP)) { ok = false; break; }
+          for (int i = 0; i < playerCount; ++i)
+            if (i != r && i != id &&
+                overlap(players[r].x + d, players[r].y, PW * FP, PH * FP, players[i].x, players[i].y, PW * FP, PH * FP)) { ok = false; break; }
+          if (ok) players[r].x += d;
+        }
+      }
+    }
+
+    // Grab rope: if grabbing someone, pull them along
+    applyGrab(id);
+  }
+
+  void vertical(int id) {
+    Body &p = players[id];
+    p.grounded = false;
+    p.support = -1;
+    p.onIce = false;
+    int dy = p.vy;
+    while (dy) {
+      int step = clamp(dy, -FP, FP);
+      if (blocked(id, p.x, p.y + step, false, 0)) {
+        if (step > 0) {
+          p.grounded = true;
+          p.vy = 0;
+          for (int r = 0; r < playerCount; ++r) {
+            if (r == id) continue;
+            const auto &q = players[r];
+            if (p.y + PH * FP <= q.y && p.y + PH * FP + FP >= q.y &&
+                p.x + PW * FP > q.x && p.x < q.x + PW * FP) {
+              p.support = r;
+            }
+          }
+          int tx = (p.x + PW * FP / 2) / (TILE * FP);
+          int ty = (p.y + PH * FP) / (TILE * FP);
+          if (tx >= 0 && tx < W && ty >= 0 && ty < H && tiles[ty][tx] == ICE) p.onIce = true;
+        }
+        break;
+      }
+      p.y += step;
+      dy -= step;
+    }
+    int tx = (p.x + PW * FP / 2) / (TILE * FP);
+    int ty = (p.y + PH * FP) / (TILE * FP);
+    if (tx >= 0 && tx < W && ty >= 0 && ty < H && tiles[ty][tx] == ICE) p.onIce = true;
+  }
+
+  bool touches(const Body &p, int x, int y) const {
+    return overlap(p.x, p.y, PW * FP, PH * FP, x * TILE * FP, y * TILE * FP, TILE * FP, TILE * FP);
+  }
+  bool pressure(int x, int y) const {
+    int a = x * TILE * FP, b = (y + 1) * TILE * FP;
+    for (int i = 0; i < playerCount; ++i)
+      if (players[i].x + PW * FP > a && players[i].x < a + TILE * FP &&
+          players[i].y + PH * FP >= b - FP && players[i].y + PH * FP <= b + FP) return true;
+    for (int i = 0; i < crateCount; ++i) {
+      const auto &c = crates[i];
+      if (c.x + TILE * FP > a && c.x < a + TILE * FP &&
+          c.y + TILE * FP >= b - FP && c.y + TILE * FP <= b + FP) return true;
+    }
+    return false;
+  }
+
+  // Grab / rope mechanics
+  void applyGrab(int id) {
+    Body &p = players[id];
+    if (p.grabTarget < 0) return;
+    Body &t = players[p.grabTarget];
+    int16_t dx = t.x - p.x;
+    int16_t dy = t.y - p.y;
+    int32_t dist2 = int32_t(dx) * dx + int32_t(dy) * dy;
+    int16_t maxDist = ROPE_MAX;
+    p.grabDist = int16_t(sqrt32(dist2));
+    if (dist2 > int32_t(maxDist) * maxDist) {
+      int16_t dist = int16_t(sqrt32(dist2));
+      if (dist > 0) {
+        int16_t pull = (dist - ROPE_SLACK) > GRAB_PULL ? GRAB_PULL : (dist - ROPE_SLACK);
+        if (pull > 0) {
+          t.x += (dx * pull) / dist;
+          t.y += (dy * pull) / dist;
+        }
+      }
+    }
+    // Swing: if grabber is falling, give grabbed player a downward impulse
+    if (p.vy > 40 && !p.grounded) {
+      t.vy += 10;
+    }
+  }
+
+  int tryGrab(int id) {
+    Body &p = players[id];
+    if (p.grabTarget >= 0) return -1;
+    for (int i = 0; i < playerCount; ++i) {
+      if (i == id) continue;
+      Body &t = players[i];
+      if (t.grabbedBy >= 0) continue;
+      int16_t dx = t.x - p.x, dy = t.y - p.y;
+      int32_t dist2 = int32_t(dx) * dx + int32_t(dy) * dy;
+      if (dist2 <= int32_t(GRAB_RANGE) * GRAB_RANGE) return i;
+    }
+    return -1;
+  }
+
+  void releaseGrab(int id) {
+    Body &p = players[id];
+    if (p.grabTarget < 0) return;
+    Body &t = players[p.grabTarget];
+    t.grabbedBy = -1;
+    int throwDir = p.faceDir ? 1 : -1;
+    t.vx = throwDir * THROW_IMPULSE;
+    t.vy = -20;
+    p.grabTarget = -1;
+  }
+
+  void updateGrabRelease(int id, bool heldGrab) {
+    Body &p = players[id];
+    if (heldGrab) {
+      if (p.grabTarget < 0) {
+        int tgt = tryGrab(id);
+        if (tgt >= 0) {
+          p.grabTarget = tgt;
+          players[tgt].grabbedBy = id;
+        }
+      }
+    } else {
+      if (p.grabTarget >= 0) releaseGrab(id);
+    }
+    if (p.grabbedBy >= 0 && players[p.grabbedBy].grabTarget != id) {
+      p.grabbedBy = -1;
+    }
+  }
+
+  void updateMovers() {
+    for (int m = 0; m < moverCount; ++m) {
+      auto &mp = movers[m];
+      int16_t nx = mp.startX + mp.dx * mp.traveled;
+      int16_t ny = mp.startY + mp.dy * mp.traveled;
+      mp.x = nx;
+      mp.y = ny;
+      mp.traveled += 2;
+      if (mp.traveled > mp.range) {
+        mp.dx = -mp.dx;
+        mp.dy = -mp.dy;
+        mp.traveled = mp.range;
+      }
+      int16_t mx = mp.x, my = mp.y, mw = mp.w * TILE * FP, mh = TILE * FP;
+      for (int i = 0; i < playerCount; ++i) {
+        auto &pl = players[i];
+        if (pl.grounded && pl.y + PH * FP <= my + mh && pl.y + PH * FP + FP >= my &&
+            pl.x + PW * FP > mx && pl.x < mx + mw) {
+          pl.x += mp.dx * 2;
+          pl.y += mp.dy * 2;
+        }
+      }
+      for (int i = 0; i < crateCount; ++i) {
+        auto &cr = crates[i];
+        if (cr.y + TILE * FP <= my + mh && cr.y + TILE * FP + FP >= my &&
+            cr.x + TILE * FP > mx && cr.x < mx + mw) {
+          cr.x += mp.dx * 2;
+          cr.y += mp.dy * 2;
+        }
+      }
+    }
+  }
+
+  void updateFans() {
+    for (int f = 0; f < fanCount; ++f) {
+      auto &fn = fans[f];
+      for (int i = 0; i < playerCount; ++i) {
+        auto &pl = players[i];
+        if (pl.x + PW * FP > fn.x && pl.x < fn.x + fn.w * TILE * FP &&
+            pl.y + PH * FP > fn.y && pl.y < fn.y + fn.h * TILE * FP) {
+          pl.vx += fn.dirX * fn.strength / 4;
+          pl.vy += fn.dirY * fn.strength / 4;
+          if (fn.dirX != 0) pl.faceDir = fn.dirX > 0 ? 1 : 0;
+        }
+      }
+      for (int j = 0; j < crateCount; ++j) {
+        auto &cr = crates[j];
+        if (cr.x + TILE * FP > fn.x && cr.x < fn.x + fn.w * TILE * FP &&
+            cr.y + TILE * FP > fn.y && cr.y < fn.y + fn.h * TILE * FP) {
+          cr.x += fn.dirX * fn.strength / 8;
+        }
+      }
+    }
+  }
+
+  void switches() {
+    int total = 0, down = 0;
+    for (int y = 0; y < H; ++y)
+      for (int x = 0; x < W; ++x)
+        if (tiles[y][x] == PLATE) { ++total; down += pressure(x, y); }
+    bool active = total && down > 0;
+    if (active) gateGrace = 60; else if (gateGrace) --gateGrace;
+
+    bool occupied = false;
+    for (int y = 0; y < H; ++y)
+      for (int x = 0; x < W; ++x)
+        if (tiles[y][x] == GATE) {
+          for (int i = 0; i < playerCount; ++i) occupied |= touches(players[i], x, y);
+          for (int i = 0; i < crateCount; ++i)
+            occupied |= overlap(crates[i].x, crates[i].y, TILE * FP, TILE * FP, x * TILE * FP, y * TILE * FP, TILE * FP, TILE * FP);
+        }
+    gate = gateGrace || occupied;
+  }
+
+  int sqrt32(int32_t v) const {
+    if (v <= 0) return 0;
+    uint32_t x = uint32_t(v);
+    uint32_t res = 0;
+    uint32_t bit = 1u << 30;
+    while (bit > x) bit >>= 2;
+    while (bit) {
+      if (x >= res + bit) {
+        x -= res + bit;
+        res = (res >> 1) + bit;
+      } else {
+        res >>= 1;
+      }
+      bit >>= 2;
+    }
+    return int16_t(res);
+  }
+
+  void step(const Input in[MAX_PLAYERS], const bool jump[MAX_PLAYERS]) {
+    if (stage != PLAY) return;
+    ++ticks;
+    updateMovers();
+    updateFans();
+    switches();
+
+    for (int i = 0; i < playerCount; ++i) {
+      auto &p = players[i];
+      if (p.grounded) coyote[i] = 4;
+      else if (coyote[i]) --coyote[i];
+      if (jump[i]) jumpBuffer[i] = 4;
+      else if (jumpBuffer[i]) --jumpBuffer[i];
+      if (jumpBuffer[i] && coyote[i]) {
+        p.vy = -69;
+        p.grounded = false;
+        p.support = -1;
+        coyote[i] = jumpBuffer[i] = 0;
+      }
+      if (p.onIce && p.grounded) p.vx = (p.vx * 3) / 4;
+      else if (!p.onIce && p.grounded) p.vx = (p.vx * 2) / 3;
+      int16_t vx = ((in[i].held & MOVE_RIGHT) ? 32 : 0) - ((in[i].held & MOVE_LEFT) ? 32 : 0);
+      if (!p.onIce) vx = clamp(vx, -32, 32);
+      p.vx = vx;
+      horizontal(i, p.vx, in[i].held & PUSH);
+      updateGrabRelease(i, in[i].held & GRAB);
+    }
+
+    // Vertical: bottom to top
+    int order[MAX_PLAYERS];
+    for (int i = 0; i < playerCount; ++i) order[i] = i;
+    for (int i = 0; i < playerCount - 1; ++i)
+      for (int j = i + 1; j < playerCount; ++j)
+        if (players[order[i]].y < players[order[j]].y) { int tmp = order[i]; order[i] = order[j]; order[j] = tmp; }
+
+    for (int n = 0; n < playerCount; ++n) {
+      int i = order[n];
+      players[i].vy = clamp(players[i].vy + 5, -80, 80);
+      vertical(i);
+    }
+
+    for (int i = 0; i < crateCount; ++i) {
+      auto &c = crates[i];
+      c.vy = clamp(c.vy + 5, 0, 80);
+      int dy = c.vy;
+      while (dy) {
+        int s = clamp(dy, 0, FP);
+        int cx = c.x / (TILE * FP), cy = (c.y + TILE * FP) / (TILE * FP);
+        bool hit = false;
+        if (cx >= 0 && cx < W && cy < H) {
+          uint8_t t = tiles[cy][cx];
+          if (t == WALL || t == MOVING || (t == GATE && !gate) ||
+              (t >= CDOOR1 && t <= CDOOR4 && !cDoorOpen(t))) hit = true;
+          if (t == BREAKABLE) { hit = true; tiles[cy][cx] = AIR; }
+        }
+        if (!crateFits(i, c.x, c.y + s) || hit) { c.vy = 0; break; }
+        c.y += s;
+        dy -= s;
+      }
+      if (c.y > (H * TILE + 4) * FP) stage = FAILED;
+    }
+
+    switches();
+    bool atExit[MAX_PLAYERS] = {false, false, false, false};
+    for (int i = 0; i < playerCount; ++i) {
+      const auto &p = players[i];
+      if (p.y > (H * TILE + 4) * FP) stage = FAILED;
+      for (int y = 0; y < H; ++y) {
+        for (int x = 0; x < W; ++x) {
+          uint8_t t = tiles[y][x];
+          if (t == KEY && !key && touches(p, x, y)) key = true;
+          if (t >= CKEY1 && t <= CKEY4 && !(ckeys[t - CKEY1] & 1) && touches(p, x, y)) {
+            ckeys[t - CKEY1] |= 1;
+            tiles[y][x] = AIR;
+          }
+          if (t == SPIKE && touches(p, x, y)) stage = FAILED;
+          if (t == EXIT && touches(p, x, y)) atExit[i] = true;
+        }
+      }
+    }
+    int exitX = 0, exitY = 0;
+    bool foundExit = false;
+    for (int y = 0; y < H && !foundExit; ++y)
+      for (int x = 0; x < W; ++x)
+        if (tiles[y][x] == EXIT) { exitX = x; exitY = y; foundExit = true; }
+    if (foundExit) {
+      for (int i = 0; i < playerCount; ++i) {
+        if (overlap(players[i].x, players[i].y, PW * FP, PH * FP,
+                    exitX * TILE * FP, exitY * TILE * FP, TILE * FP, TILE * FP)) atExit[i] = true;
+      }
+    }
+    if (stage == FAILED) { ++deaths; return; }
+
+    bool allAtExit = true;
+    for (int i = 0; i < playerCount; ++i) if (!atExit[i]) { allAtExit = false; break; }
+    if (key && allAtExit) {
+      stage = (level == LEVELS - 1) ? COMPLETE : CLEARED;
+    }
+  }
+};
+
+// ---------- Level data ----------
+
+// Character key for level grids:
+//  . = AIR     # = WALL     * = SPIKE     k = KEY     e = EXIT
+//  p = PLATE   g = GATE     m = MOVING    f = FAN     i = ICE
+//  o = ONE_WAY b = BREAKABLE
+//  1-4 = CKEY1-4   A-D = CDOOR1-4   C = crate start marker
+
+static const char *levelGrids[LEVELS][H] = {
+  // ---------- World 1: The Basics ----------
+  {
+    "##############################",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#       k            e       #",
+    "#                            #",
+    "##############################",
+  },
+  {
+    "##############################",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#        ###                 #",
+    "#       k#    e              #",
+    "#                            #",
+    "##############################",
+  },
+  {
+    "##############################",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#   p        ggg        e    #",
+    "#   k                        #",
+    "#                            #",
+    "##############################",
+  },
+  {
+    "##############################",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#   k                        #",
+    "#        p  ggg e            #",
+    "##############################",
+  },
+  {
+    "##############################",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#    ###****###                #",
+    "#    k#   #    e             #",
+    "#                            #",
+    "##############################",
+  },
+  {
+    "##############################",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#   p        p     gg e      #",
+    "#   k                        #",
+    "#                            #",
+    "##############################",
+  },
+  {
+    "##############################",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#         ###                #",
+    "#        # #                 #",
+    "#        # #                 #",
+    "#                            #",
+    "#       k           e        #",
+    "#                            #",
+    "##############################",
+  },
+  {
+    "##############################",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#            ###             #",
+    "#            #               #",
+    "#            #               #",
+    "#   p        #   gg    e     #",
+    "#   k                        #",
+    "#                            #",
+    "##############################",
+  },
+
+  // ---------- World 2: The Factory ----------
+  {
+    "##############################",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#     m  m  m  m   m         #",
+    "#     k              e       #",
+    "#                            #",
+    "##############################",
+  },
+  {
+    "##############################",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#   fff k   e fff            #",
+    "#                            #",
+    "##############################",
+  },
+  {
+    "##############################",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#     m  m  m    ###         #",
+    "#     k  #    #   e   #      #",
+    "#                            #",
+    "##############################",
+  },
+  {
+    "##############################",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#   f    k       e   f       #",
+    "#                            #",
+    "##############################",
+  },
+  {
+    "##############################",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#   m  m     m  m     m      #",
+    "#   k              e         #",
+    "#                            #",
+    "##############################",
+  },
+  {
+    "##############################",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "# f   k   p    e   f         #",
+    "#                            #",
+    "##############################",
+  },
+  {
+    "##############################",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#     m  m  m   m   m        #",
+    "#     k f   e  f             #",
+    "#                            #",
+    "##############################",
+  },
+  {
+    "##############################",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#   m  m  m  m   m  m   m    #",
+    "#   k   p   e    p           #",
+    "#                            #",
+    "##############################",
+  },
+
+  // ---------- World 3: The Ice Caves ----------
+  {
+    "##############################",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#  iiiiiiiiiiiiiiiiiiiiii    #",
+    "#  k                e        #",
+    "#                            #",
+    "##############################",
+  },
+  {
+    "##############################",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#  iiiiiii  ###   iiiiiii    #",
+    "#  k   #   # #   e   #       #",
+    "#                            #",
+    "##############################",
+  },
+  {
+    "##############################",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#  iiiii  p   iii   gg e     #",
+    "#  k                         #",
+    "#                            #",
+    "##############################",
+  },
+  {
+    "##############################",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#  iiiii  m  m   iii         #",
+    "#  k             e           #",
+    "#                            #",
+    "##############################",
+  },
+  {
+    "##############################",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#  iiiii f   iii f   iii     #",
+    "#  k                e        #",
+    "#                            #",
+    "##############################",
+  },
+  {
+    "##############################",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#  iiiii  p   iii   e        #",
+    "#  k  C                      #",
+    "#                            #",
+    "##############################",
+  },
+  {
+    "##############################",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#  iiiiii   m   iiiii        #",
+    "#  k   p   e   p             #",
+    "#                            #",
+    "##############################",
+  },
+
+  // ---------- World 4: The Spire ----------
+  {
+    "##############################",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#   1   A     2   B   e      #",
+    "#   k                        #",
+    "#                            #",
+    "##############################",
+  },
+  {
+    "##############################",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#   bbbbb   k   e            #",
+    "#   C                        #",
+    "#                            #",
+    "##############################",
+  },
+  {
+    "##############################",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#   1   A  bbb  2   B   e    #",
+    "#   k   C                    #",
+    "#                            #",
+    "##############################",
+  },
+  {
+    "##############################",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#   m  m   1   A   m  m      #",
+    "#   k           e            #",
+    "#                            #",
+    "##############################",
+  },
+  {
+    "##############################",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#   f iii 1 iii  A iii f     #",
+    "#   k              e         #",
+    "#                            #",
+    "##############################",
+  },
+  {
+    "##############################",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#   p   p   p   p   gg   e   #",
+    "#   k                        #",
+    "#                            #",
+    "##############################",
+  },
+  {
+    "##############################",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#       ###                  #",
+    "#       k#    e              #",
+    "#                            #",
+    "##############################",
+  },
+  {
+    "##############################",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#     m  m  m    ###         #",
+    "#     k  #    #   e   #      #",
+    "#                            #",
+    "##############################",
+  },
+  {
+    "##############################",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#                            #",
+    "#   m  f 1 A p m 2 B m       #",
+    "#   k iii  e  iii            #",
+    "#                            #",
+    "##############################",
+  },
+};
+
+// Player start positions (tile coords) per level, per player
+static const int8_t levelPStart[LEVELS][MAX_PLAYERS][2] = {
+  {{2, 10}, {4, 10}, {6, 10}, {8, 10}},
+  {{2, 10}, {4, 10}, {6, 10}, {8, 10}},
+  {{2, 10}, {4, 10}, {6, 10}, {8, 10}},
+  {{2, 10}, {4, 10}, {6, 10}, {8, 10}},
+  {{2, 10}, {4, 10}, {6, 10}, {8, 10}},
+  {{2, 10}, {4, 10}, {6, 10}, {8, 10}},
+  {{2, 10}, {4, 10}, {6, 10}, {8, 10}},
+  {{2, 10}, {4, 10}, {6, 10}, {8, 10}},
+  {{2, 10}, {4, 10}, {6, 10}, {8, 10}},
+  {{2, 10}, {4, 10}, {6, 10}, {8, 10}},
+  {{2, 10}, {4, 10}, {6, 10}, {8, 10}},
+  {{2, 10}, {4, 10}, {6, 10}, {8, 10}},
+  {{2, 10}, {4, 10}, {6, 10}, {8, 10}},
+  {{2, 10}, {4, 10}, {6, 10}, {8, 10}},
+  {{2, 10}, {4, 10}, {6, 10}, {8, 10}},
+  {{2, 10}, {4, 10}, {6, 10}, {8, 10}},
+  {{2, 10}, {4, 10}, {6, 10}, {8, 10}},
+  {{2, 10}, {4, 10}, {6, 10}, {8, 10}},
+  {{2, 10}, {4, 10}, {6, 10}, {8, 10}},
+  {{2, 10}, {4, 10}, {6, 10}, {8, 10}},
+  {{2, 10}, {4, 10}, {6, 10}, {8, 10}},
+  {{2, 10}, {4, 10}, {6, 10}, {8, 10}},
+  {{2, 10}, {4, 10}, {6, 10}, {8, 10}},
+  {{2, 10}, {4, 10}, {6, 10}, {8, 10}},
+  {{2, 10}, {4, 10}, {6, 10}, {8, 10}},
+  {{2, 10}, {4, 10}, {6, 10}, {8, 10}},
+  {{2, 10}, {4, 10}, {6, 10}, {8, 10}},
+  {{2, 10}, {4, 10}, {6, 10}, {8, 10}},
+  {{2, 10}, {4, 10}, {6, 10}, {8, 10}},
+  {{2, 10}, {4, 10}, {6, 10}, {8, 10}},
+  {{2, 10}, {4, 10}, {6, 10}, {8, 10}},
+  {{2, 10}, {4, 10}, {6, 10}, {8, 10}},
+};
+
+// Crate start positions (tile coords); -1 = no crate
+static const int8_t levelCStart[LEVELS][MAX_CRATES][2] = {
+  {{-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}},
+  {{-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}},
+  {{-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}},
+  {{7, 10}, {-1, -1}, {-1, -1}, {-1, -1}},
+  {{-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}},
+  {{-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}},
+  {{-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}},
+  {{-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}},
+  {{-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}},
+  {{-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}},
+  {{-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}},
+  {{-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}},
+  {{-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}},
+  {{-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}},
+  {{-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}},
+  {{-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}},
+  {{-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}},
+  {{-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}},
+  {{-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}},
+  {{-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}},
+  {{-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}},
+  {{7, 10}, {-1, -1}, {-1, -1}, {-1, -1}},
+  {{-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}},
+  {{7, 10}, {-1, -1}, {-1, -1}, {-1, -1}},
+  {{-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}},
+  {{-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}},
+  {{-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}},
+  {{-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}},
+  {{-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}},
+  {{-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}},
+  {{-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}},
+  {{-1, -1}, {-1, -1}, {-1, -1}, {-1, -1}},
+};
+
+static const uint8_t levelCCount[LEVELS] = {
+  0, 0, 0, 1, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 1, 0,
+  0, 1, 1, 0, 0, 0,
+};
+
+static const int8_t levelKey[LEVELS][2] = {
+  {8, 9}, {8, 9}, {3, 9}, {3, 9}, {2, 9}, {2, 9}, {2, 9}, {2, 9},
+  {3, 9}, {2, 9}, {2, 9}, {2, 9}, {2, 9}, {2, 9}, {2, 9}, {2, 9},
+  {2, 9}, {2, 9}, {2, 9}, {2, 9}, {2, 9}, {3, 8}, {2, 9}, {2, 9},
+  {2, 9}, {2, 9}, {2, 9}, {2, 9}, {2, 9}, {2, 9}, {2, 9}, {2, 9},
+};
+
+static const int8_t levelExit[LEVELS][2] = {
+  {18, 9}, {14, 9}, {18, 9}, {14, 9}, {12, 9}, {14, 9}, {18, 9}, {16, 9},
+  {18, 9}, {18, 9}, {18, 9}, {18, 9}, {18, 9}, {18, 9}, {18, 9}, {18, 9},
+  {18, 9}, {18, 9}, {18, 9}, {18, 9}, {18, 9}, {18, 9}, {18, 9}, {18, 9},
+  {22, 9}, {18, 9}, {22, 9}, {18, 9}, {18, 9}, {18, 9}, {18, 9}, {18, 9},
+};
+
+static const char *levelNames[LEVELS] = {
+  "First Steps", "Boost Up", "Plate Relay", "Crate Push", "Gap Jump",
+  "Dual Plates", "High Key", "Together",
+  "Moving Ride", "Wind Tunnel", "Ride & Reach", "Fan Gap", "Ride Across",
+  "Fan Corridor", "Wind & Ride", "Factory Finale",
+  "Slippery", "Ice & Stack", "Ice Plate", "Ice Ride", "Ice Wind",
+  "Ice Crate", "Ice Finale",
+  "Color Key", "Break Through", "Color & Break", "Color Ride", "Wind & Color",
+  "Four Plates", "Grab Swing", "Grab Ride", "The Spire",
+};
+
+static const char *levelHints[LEVELS] = {
+  "Find the key. Both reach the door.",
+  "Stand on your partner for a boost.",
+  "Hold a plate to open the gate.",
+  "Push the crate onto the plate.",
+  "Jump the gap together.",
+  "Hold both plates at once.",
+  "Stack up to reach the high key.",
+  "Combine stacking, plates and gate.",
+  "Ride the moving platform across.",
+  "Use the fan to cross the gap.",
+  "Stack on the moving platform.",
+  "Fan pushes you across the gap.",
+  "Time the moving platforms.",
+  "Hold plate while fan blows.",
+  "Moving platforms and fans.",
+  "Everything so far combined.",
+  "Ice is slippery — watch your footing.",
+  "Stack on ice — it slides!",
+  "Hold plate on slippery ground.",
+  "Ride movers over ice.",
+  "Fan pushes on ice — tricky!",
+  "Push crate across ice to plate.",
+  "Ice, plates and exit.",
+  "Collect colored key 1, open door A.",
+  "Push crate to break breakable blocks.",
+  "Key 1 opens door A, break blocks.",
+  "Ride movers to colored door.",
+  "Fan on ice with colored doors.",
+  "All four players hold plates.",
+  "Grab partner to swing across.",
+  "Grab and ride moving platform.",
+  "All mechanics combined.",
+};
+
+static const char *worldNames[WORLDS] = {
+  "The Basics", "The Factory", "The Ice Caves", "The Spire",
+};
+
+inline void Game::load(uint8_t n, bool keepDeaths) {
+  uint16_t d = keepDeaths ? deaths : 0;
+  *this = Game{};
+  deaths = d;
+  level = n < LEVELS ? n : 0;
+
+  for (int y = 0; y < H; ++y) {
+    const char *row = levelGrids[level][y];
+    for (int x = 0; x < W; ++x) {
+      char ch = row[x];
+      Tile t = AIR;
+      switch (ch) {
+        case '#': t = WALL; break;
+        case '*': t = SPIKE; break;
+        case 'k': t = KEY; break;
+        case 'e': t = EXIT; break;
+        case 'p': t = PLATE; break;
+        case 'g': t = GATE; break;
+        case 'm': t = MOVING; break;
+        case 'f': t = FAN; break;
+        case 'i': t = ICE; break;
+        case 'o': t = ONE_WAY; break;
+        case 'b': t = BREAKABLE; break;
+        case '1': t = CKEY1; break;
+        case '2': t = CKEY2; break;
+        case '3': t = CKEY3; break;
+        case '4': t = CKEY4; break;
+        case 'A': t = CDOOR1; break;
+        case 'B': t = CDOOR2; break;
+        case 'C': t = CDOOR3; break;
+        case 'D': t = CDOOR4; break;
+        default: t = AIR; break;
+      }
+      tiles[y][x] = t;
+    }
+  }
+
+  playerCount = 2;
+  for (int i = 0; i < MAX_PLAYERS; ++i) {
+    players[i] = Body{};
+    int8_t sx = levelPStart[level][i][0];
+    int8_t sy = levelPStart[level][i][1];
+    if (sx >= 0 && sy >= 0) {
+      players[i].x = sx * TILE * FP;
+      players[i].y = sy * TILE * FP;
+      players[i].grounded = false;
+    }
+  }
+  // Players starting on solid ground begin grounded so they can jump immediately.
+  for (int i = 0; i < MAX_PLAYERS; ++i) {
+    if (i >= playerCount) continue;
+    int16_t px = players[i].x, py = players[i].y;
+    if (terrain(px, py + PH * FP, PW * FP, 1)) players[i].grounded = true;
+  }
+
+  crateCount = 0;
+  uint8_t cc = levelCCount[level];
+  if (cc > MAX_CRATES) cc = MAX_CRATES;
+  for (int i = 0; i < cc; ++i) {
+    int8_t cx = levelCStart[level][i][0];
+    int8_t cy = levelCStart[level][i][1];
+    if (cx >= 0 && cy >= 0) crate(cx, cy);
+  }
+
+  key = false;
+  for (int i = 0; i < 4; ++i) ckeys[i] = 0;
+  gate = false;
+  gateGrace = 0;
+  ticks = 0;
+
+  moverCount = 0;
+  fanCount = 0;
+  for (int y = 0; y < H && moverCount < MAX_MOVERS; ++y) {
+    const char *row = levelGrids[level][y];
+    for (int x = 0; x < W && moverCount < MAX_MOVERS; ++x) {
+      if (row[x] == 'm') {
+        auto &mp = movers[moverCount++];
+        mp.startX = x * TILE * FP;
+        mp.startY = y * TILE * FP;
+        mp.x = mp.startX;
+        mp.y = mp.startY;
+        mp.w = 2;
+        mp.dx = 1;
+        mp.range = 4 * TILE * FP;
+        mp.traveled = 0;
+      }
+    }
+  }
+  for (int y = 0; y < H && fanCount < MAX_FANS; ++y) {
+    const char *row = levelGrids[level][y];
+    for (int x = 0; x < W && fanCount < MAX_FANS; ++x) {
+      if (row[x] == 'f') {
+        auto &fn = fans[fanCount++];
+        fn.x = x * TILE * FP;
+        fn.y = y * TILE * FP;
+        fn.w = 1;
+        fn.h = 1;
+        fn.dirX = 1;
+        fn.dirY = 0;
+        fn.strength = 24;
+      }
+    }
+  }
 }
+
+inline const char *Game::name(int i) { return levelNames[i % LEVELS]; }
+inline const char *Game::hint(int i) { return levelHints[i % LEVELS]; }
+inline const char *Game::worldName(int w) { return worldNames[w % WORLDS]; }
+
+struct Session;
+
+} // namespace PocketPartners

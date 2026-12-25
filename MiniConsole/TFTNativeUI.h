@@ -126,7 +126,7 @@ void library(bool party) {
 #else
   else if(menuItem==DOOM)snprintf(line,sizeof(line),"9 SHAREWARE MAPS");
 #endif
-  else if(menuItem==PARTNERS)snprintf(line,sizeof(line),"TWO CONSOLES / 10 ROOMS");
+  else if(menuItem==PARTNERS)snprintf(line,sizeof(line),"2-4 CONSOLES / 32 ROOMS");
   else if(menuItem==SALVAGE)snprintf(line,sizeof(line),"2-5 PLAYERS / LOCAL OR LINK");
   else if(menuItem==PINE_DIVIDE)snprintf(line,sizeof(line),"5 TRAIL LEGS");
 #ifdef MINICONSOLE_GAME_BOY
@@ -279,7 +279,7 @@ void controls() {
   else if(controlsPage==DOOM){lines[0]="Up/Down: walk; L/R: turn";lines[1]="A: fire / confirm; B: use";lines[2]="Hold B, then L/R: weapon";lines[3]="Hold A+B: pause / home";}
 #endif
   else if(controlsPage==MOTORWAYS){lines[0]="A: begin / confirm road";lines[1]="D-pad: move cursor / draw";lines[2]="B: tools; hold B: pause";lines[3]="Match homes to destinations";}
-  else if(controlsPage==PARTNERS){lines[0]="L/R: walk    A: jump";lines[1]="Hold B + walk: push crate";lines[2]="Up: pause both consoles";lines[3]="Get key; both reach exit";}
+  else if(controlsPage==PARTNERS){lines[0]="L/R: walk    A: jump";lines[1]="Hold B + walk: push/grab";lines[2]="Up: pause all consoles";lines[3]="All reach exit together";}
 #ifdef MINICONSOLE_GAME_BOY
   else if (controlsPage==GAME_BOY){lines[0]="D-pad, A and B in games";lines[1]="Hold A+B for game menu";lines[2]="Start and Select in menu";lines[3]="Save & exit to close ROM";}
 #endif
@@ -315,7 +315,7 @@ void ready() {
   else if(menuItem==BREAKOUT){lines[0]="Left / Right: paddle";lines[1]="A serves. B pauses.";lines[2]="3 lives. Clear each rack.";}
   else if(menuItem==INVADERS){lines[0]="Left / Right: move";lines[1]="Hold A to fire";lines[2]="B pauses and saves";}
   else if(menuItem==MOTORWAYS){lines[0]="Match colored buildings";lines[1]="A: draw / confirm roads";lines[2]="B: tools; hold B: pause";}
-  else if(menuItem==PARTNERS){lines[0]="Host on one; join on the other";lines[1]="A: jump. Hold B: push crates";lines[2]="UP: pause. Both need the exit";}
+  else if(menuItem==PARTNERS){lines[0]="Host on one; join on the others";lines[1]="A: jump. Hold B: push/grab";lines[2]="UP: pause. All reach exit";}
   else if(menuItem==DOOM){lines[0]="D-pad: walk and turn";lines[1]="A: fire    B: use";lines[2]=doomAssetsMissing?"Doom data missing":"Hold A+B: pause / save";}
   else {lines[0]="Push boxes onto targets";lines[1]="A: undo    B: pause";lines[2]="Left / Right: choose level";}
   for(int i=0;i<3;++i)text(13,48+i*23,lines[i]);footer("A: START       B: BACK");

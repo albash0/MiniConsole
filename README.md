@@ -1,9 +1,9 @@
 # MiniConsole
 
-**Latest firmware: v4.7.2.** [Open the USB web installer](https://albash0.github.io/MiniConsole/).
+**Latest firmware: v4.8.** [Open the USB web installer](https://albash0.github.io/MiniConsole/).
 Includes the expanded trail game, refreshed card interface and 2–5-player card
 multiplayer. Pocket Partners and the card game now share the Crown/Caboose-derived
-wireless room engine. All peers should use v4.7.2. SNES replaces Doom on TFT;
+wireless room engine. All peers should use v4.8. Pocket Partners now supports 2–4 consoles and 32 rooms, with repaired world snapshots and input handling. SNES replaces Doom on TFT;
 Pocket Crown and Caboose are retired from the menu. [Current firmware guide](MiniConsole/README.md).
 
 

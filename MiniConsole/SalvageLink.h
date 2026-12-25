@@ -45,10 +45,9 @@ struct Session {
     b[24]=game.lastCard;b[25]=game.lastGain;b[26]=game.cutTag;b[27]=(game.sonar?1:0)|(game.coil?2:0)|(game.bonusBanked?4:0);b[28]=game.peek();
   }
   static bool readGame(const uint8_t *b,uint8_t players,SalvageDive::Game &g){
-    using namespace SalvageDive;
-    if(b[20]>uint8_t(Phase::Release)||b[21]>=players||b[22]!=players||!validTarget(b[23])||b[24]>CargoLink||b[26]>TAGS||b[27]>7||b[28]>CargoLink||(get16(b+14)>>TAGS)||!get16(b+18))return false;
-    g=Game{};for(int i=0;i<MAX_PLAYERS;++i)g.scores[i]=get16(b+4+2*i);
-    g.tags=get16(b+14);g.pot=get16(b+16);g.dive=get16(b+18);g.phase=Phase(b[20]);g.player=b[21];g.players=players;g.target=b[23];
+    if(b[20]>uint8_t(SalvageDive::Phase::Release)||b[21]>=players||b[22]!=players||!SalvageDive::validTarget(b[23])||b[24]>SalvageDive::CargoLink||b[26]>SalvageDive::TAGS||b[27]>7||b[28]>SalvageDive::CargoLink||(get16(b+14)>>SalvageDive::TAGS)||!get16(b+18))return false;
+    g=SalvageDive::Game{};for(int i=0;i<SalvageDive::MAX_PLAYERS;++i)g.scores[i]=get16(b+4+2*i);
+    g.tags=get16(b+14);g.pot=get16(b+16);g.dive=get16(b+18);g.phase=SalvageDive::Phase(b[20]);g.player=b[21];g.players=players;g.target=b[23];
     g.lastCard=b[24];g.lastGain=b[25];g.cutTag=b[26];g.sonar=b[27]&1;g.coil=b[27]&2;g.bonusBanked=b[27]&4;
     // Only expose a preview when the drawn special card permits one. Never send the deck.
     g.deckSize=b[28]?1:0;g.deck[0]=b[28];return true;

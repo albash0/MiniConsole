@@ -64,7 +64,7 @@ test("updates use compatible layout and leave other partitions alone", async () 
 });
 
 test("v4.7 game IDs, retired-preset migration and wireless entries", () => {
-  assert.equal(catalog.firmwareVersion,"v4.7.2");
+  assert.equal(catalog.firmwareVersion,"v4.8");
   assert.equal(Object.keys(catalog.bundles).length,2);
   assert.deepEqual(cleanPreset({title:"Old",games:["doom","crown"]}).games,["snes","partners"]);
   assert.throws(() => cleanPreset({title:"OLED",display:"oled",games:["snes","game-boy"]}));

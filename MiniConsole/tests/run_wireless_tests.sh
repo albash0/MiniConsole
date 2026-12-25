@@ -4,7 +4,7 @@ cd "$(dirname "$0")/.."
 CXX=${CXX:-clang++}
 TEST_OUTPUT=${TEST_OUTPUT:-/tmp/miniconsole-wireless-tests}
 mkdir -p "$TEST_OUTPUT"
-for test in salvage salvage_link room_link partners block_battle; do
+for test in salvage salvage_link room_link partners partners_network block_battle; do
   "$CXX" -std=c++17 -O1 -g -fsanitize=address,undefined "tests/${test}_test.cpp" -o "$TEST_OUTPUT/$test"
   "$TEST_OUTPUT/$test"
 done

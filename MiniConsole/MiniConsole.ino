@@ -31,7 +31,7 @@
 #include "BlocksGame.h"
 #include "BlockBattle.h"
 #include "BattleRadio.h"
-static_assert(BattleRadio::MAX_PACKET>=160,"Shared room packets fit the radio queue");
+static_assert(BattleRadio::MAX_PACKET>=240,"Shared room packets fit the radio queue");
 #include "PartnersLink.h"
 #include "BreakoutGame.h"
 #include "InvadersGame.h"
@@ -49,7 +49,7 @@ static_assert(BattleRadio::MAX_PACKET>=160,"Shared room packets fit the radio qu
 #endif
 
 constexpr int OLED_SDA = 9, OLED_SCL = 8;
-constexpr char FIRMWARE_VERSION[] = "v4.7.2";
+constexpr char FIRMWARE_VERSION[] = "v4.8";
 constexpr uint8_t SYSTEM_ITEM_COUNT = 4;
 enum Key : uint8_t { A, B, UP, RIGHT, LEFT, DOWN, KEY_COUNT };
 #ifdef MINICONSOLE_TFT114
@@ -269,6 +269,7 @@ bool battleLeaving=false;
 PocketPartners::Session partners;
 bool partnersChoosing=true,partnersHost=true,partnersError=false;
 uint8_t partnersLevel=0,partnersUnlocked=0;
+uint8_t partnersPlayerCount=2;
 uint32_t partnersSentAt=0,partnersClosingAt=0;
 bool partnersClosing=false;
 
@@ -493,7 +494,7 @@ void pollButtons(uint32_t now) {
       if (c == '@' && screen == SNES_MENU) snesProbeRequested = true;
       if (c == 'g' && screen == SNES_PLAY) injectedUntil[A] = injectedUntil[B] = now + 750;
 #endif
-      if(c=='?'&&screen==PARTNERS_ROOM)Serial.printf("PARTNERS host=%u phase=%u paired=%u ready=%u peerReady=%u level=%u stage=%u tick=%lu paused=%u key=%u deaths=%u x0=%d y0=%d x1=%d y1=%d\n",partners.link.host,partners.link.phase,partners.paired(),partners.link.ready,(partners.link.ready&(1<<(1-partners.local()))),partners.game.level,partners.game.stage,(unsigned long)partners.game.ticks,partners.paused(),partners.game.key,partners.game.deaths,partners.game.players[0].x,partners.game.players[0].y,partners.game.players[1].x,partners.game.players[1].y);
+      if(c=='?'&&screen==PARTNERS_ROOM)Serial.printf("PARTNERS host=%u phase=%u paired=%u ready=%u peerReady=%u level=%u stage=%u tick=%lu paused=%u key=%u deaths=%u x0=%d y0=%d x1=%d y1=%d\n",partners.link.host,partners.link.phase,partners.paired(),partners.link.ready,(partners.link.ready&~(1u<<partners.local())),partners.game.level,partners.game.stage,(unsigned long)partners.game.ticks,partners.paused(),partners.game.key,partners.game.deaths,partners.game.players[0].x,partners.game.players[0].y,partners.game.players[1].x,partners.game.players[1].y);
 #ifdef MINICONSOLE_GAME_BOY
       if (c == '?' && menuItem == GAME_BOY) EmulatorApp::status();
       if ((c == '@' || c == '%') && screen == GB_UPLOAD) EmulatorBench::upload(c == '%');

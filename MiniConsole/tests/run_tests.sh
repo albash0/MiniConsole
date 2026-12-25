@@ -6,7 +6,7 @@ trap 'rm -rf "$test_build"' EXIT
 cxx=${CXX:-clang++}
 display_flags=""
 if [ "${DISPLAY_PROFILE:-oled}" = tft ]; then display_flags="-DMINICONSOLE_TFT114=1"; fi
-for test in snake blocks arcade suspend party doom_input theme snake_motion sound motorways motorways_endless motorways_balance block_battle partners salvage salvage_link room_link; do
+for test in snake blocks arcade suspend party doom_input theme snake_motion sound motorways motorways_endless motorways_balance block_battle partners partners_network salvage salvage_link room_link; do
   "$cxx" -std=c++17 -O1 -g -fsanitize=address,undefined "$sketch_dir/tests/${test}_test.cpp" -o "$test_build/$test"
   "$test_build/$test"
 done

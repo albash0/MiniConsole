@@ -1,7 +1,7 @@
 export const games = [
   ["snake", "Snake", 0], ["tetris", "Tetris / Block Battle", 1], ["breakout", "Breakout", 2],
   ["invaders", "Invaders", 3], ["sokoban", "Sokoban", 4], ["snes", "SNES", 5],
-  ["motorways", "Micro Motorways", 6], ["partners", "Pocket Partners", 7],
+  ["motorways", "Micro Motorways", 6], ["partners", "Pocket Partners (2–4 consoles)", 7],
   ["game-boy", "Game Boy / Color", 8], ["flip-7", "Flip 7", 10], ["oregon-trail", "Oregon Trail", 11],
 ].map(([id, label, bit]) => ({ id, label, bit }));
 

@@ -12,7 +12,7 @@
 
 // Callbacks copy packets only. Peer management, games, and rendering run on the loop.
 namespace BattleRadio {
-constexpr uint8_t MAX_PACKET = 160;
+constexpr uint8_t MAX_PACKET = 240;
 struct Message { uint8_t mac[6], data[MAX_PACKET], length = 0; };
 inline bool running = false;
 #ifndef MINICONSOLE_HOST_TEST
