@@ -17,17 +17,19 @@ static Trial driveLap(bool useCut) {
 
   size_t target=0;
   for(int i=0;i<2400&&!trial.finished;++i) {
-    if(target+1<points.size() && length(points[target]-trial.car)<(useCut&&target<5?8:15))
+    if(target+1<points.size() && length(points[target]-trial.car)<(useCut&&target<5?9:15))
       ++target;
     Point offset=points[target]-trial.car;
     float error=angle(std::atan2(offset.x,-offset.y)-trial.heading);
     const int steer=error>0.075f?1:error<-0.075f?-1:0;
-    const bool boost=useCut && trial.checkpoint==1 && trial.car.x>=205 &&
+    const bool boost=useCut && trial.checkpoint==1 && trial.car.x>=193 &&
       trial.car.x<Gate.x && trial.car.y<183 && trial.car.y>159 &&
       std::fabs(angle(trial.heading-1.57f))<0.35f && !trial.shortcut;
+    // Carry more speed out of the opening turn now that the shoulder no
+    // longer dumps speed as soon as the tires cross the edge.
     const bool approach=useCut&&target>=1&&target<=5&&trial.car.y<325;
-    const bool brake=(std::fabs(error)>0.58f && trial.speed>58 || approach&&trial.speed>80) && !boost;
-    const bool gas=boost || (std::fabs(error)<0.35f && (!approach || trial.speed<76)) || trial.speed<38;
+    const bool brake=(std::fabs(error)>0.58f && trial.speed>58 || approach&&trial.speed>116) && !boost;
+    const bool gas=boost || (std::fabs(error)<0.35f && (!approach || trial.speed<112)) || trial.speed<38;
     trial.step({steer,gas,boost,brake});
   }
   assert(trial.finished && trial.checkpoint==3 && trial.rewarded);

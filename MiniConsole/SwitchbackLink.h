@@ -13,9 +13,22 @@ constexpr uint8_t RaceLaps = 2;
 constexpr uint8_t MaxRacers = ConsoleRoom::PLAYERS;
 constexpr uint8_t RacePacketSize = ConsoleRoom::PACKET_SIZE;
 constexpr uint8_t DriverBytes = 19;
-static_assert(5 + MaxRacers * DriverBytes <= ConsoleRoom::DATA_SIZE, "Race snapshot fits ESP-NOW");
+constexpr uint8_t CourseByte = 5 + MaxRacers * DriverBytes;
+constexpr uint8_t CarBytes = CourseByte + 1;
+constexpr uint8_t CarProtocolByte = CarBytes + MaxRacers;
+constexpr uint8_t CarProtocol = 1;
+constexpr uint8_t ShoulderByte = CarProtocolByte + 1;
+constexpr uint8_t ShoulderInput = 4;
+constexpr uint8_t OffRoadBit = 0x80;
+static_assert(ShoulderByte < ConsoleRoom::DATA_SIZE, "Race snapshot and options fit ESP-NOW");
+constexpr char RailSignature[] = "SR06";
+constexpr char CourseSignature[] = "SR07";
 
-static_assert(BoostTopSpeed <= 255, "Race speed fits a snapshot byte");
+constexpr bool carsFitSnapshot() {
+  for (const auto &spec : Cars) if (spec.boostSpeed > BoostTopSpeed) return false;
+  return CarCount <= OffRoadBit;
+}
+static_assert(carsFitSnapshot(), "Every car and speed fits the snapshot");
 
 struct Driver {
   Trial car;
@@ -29,10 +42,15 @@ struct Race {
   Driver players[MaxRacers];
   uint32_t clock = 0, firstFinish = 0;
   uint8_t active = 0, finishCount = 0;
-  bool done = false, paused = false;
+  bool done = false, paused = false, wideShoulder = true;
+  CourseId courseId = CourseId::RailYard;
 
-  void begin(uint8_t seats) {
+  void begin(uint8_t seats, CourseId id = CourseId::RailYard, const CarId *grid = nullptr,
+             bool wide = true) {
     *this = Race{};
+    courseId = id;
+    wideShoulder = wide;
+    const Point across = side(course(id).start.direction);
     active = seats;
     // Stagger laterally on one line so every racer starts the same distance back.
     int count = 0;
@@ -41,7 +59,9 @@ struct Race {
     for (uint8_t i = 0; i < MaxRacers; ++i) {
       if (!(seats & (1 << i))) continue;
       Trial &car = players[i].car;
-      car.car.x += (column++ - (count - 1) * 0.5f) * 8;
+      car.reset(id, grid ? grid[i] : CarId::Classic);
+      car.wideShoulder = wide;
+      car.car = car.car + across * ((column++ - (count - 1) * 0.5f) * 8);
       car.started = true;
       car.goal = RaceLaps;
     }
@@ -49,12 +69,12 @@ struct Race {
 
   bool inDraft(uint8_t follower) const {
     const Trial &car = players[follower].car;
-    if (car.speed < 42 || car.finished || car.bumpMs || car.boostMs || car.drifting) return false;
+    if (car.speed < 42 || car.finished || car.bumpMs || car.boostMs || car.drifting || car.offRoad) return false;
     const Point heading = forward(car.heading);
     for (uint8_t i = 0; i < MaxRacers; ++i) {
       if (i == follower || !(active & (1 << i))) continue;
       const Trial &leader = players[i].car;
-      if (leader.finished || leader.speed < 42 || dot(heading, forward(leader.heading)) < 0.91f) continue;
+      if (leader.finished || leader.offRoad || leader.speed < 42 || dot(heading, forward(leader.heading)) < 0.91f) continue;
       const Point gap = leader.car - car.car;
       const float ahead = dot(gap, heading);
       if (ahead >= 12 && ahead <= 64 && std::fabs(dot(gap, side(heading))) <= 9) return true;
@@ -82,13 +102,15 @@ struct Race {
     }
     // Crossings in the same simulation step are ranked by their sub-step time.
     uint8_t finishedNow[MaxRacers], count = 0;
+    const Line &finish = course(courseId).start;
     for (uint8_t i = 0; i < MaxRacers; ++i) {
       Driver &driver = players[i];
       if (!(active & (1 << i)) || driver.car.finished) continue;
-      float before = driver.car.car.y;
+      const Point before = driver.car.car;
       driver.car.step(inputs[i], RaceTickMs);
       if (!driver.car.finished) continue;
-      const float fraction = clamp((before - Start.y) / (before - driver.car.car.y), 0, 1);
+      const float fraction = clamp(dot(finish.center - before, finish.direction) /
+                                   dot(driver.car.car - before, finish.direction), 0, 1);
       driver.finishMs = clock - RaceTickMs + uint32_t(fraction * RaceTickMs);
       uint8_t position = count++;
       while (position && players[finishedNow[position-1]].finishMs > driver.finishMs) {
@@ -131,11 +153,20 @@ struct RaceSession {
   Controls controls[MaxRacers]{};
   uint8_t applied[MaxRacers]{}, pauseApplied[MaxRacers]{};
   uint32_t frameAt = 0, viewAt = 0, snapshotAt = 0;
-  bool haveSnapshot = false;
+  bool haveSnapshot = false, carProtocol = false;
+  CourseId courseId = CourseId::RailYard;
+  CarId localCar = CarId::Classic, cars[MaxRacers]{};
 
-  void open(bool host, uint32_t id, const char *name, uint32_t now) {
+  void open(bool host, uint32_t id, const char *name, uint32_t now,
+            CourseId track = CourseId::RailYard, CarId vehicle = CarId::Classic) {
     *this = RaceSession{};
-    room.open(host, id, name, now, "SR06", MaxRacers);
+    localCar = vehicle;
+    if (host) {
+      courseId = track;
+      cars[0] = vehicle;
+      carProtocol = true;
+    }
+    room.open(host, id, name, now, courseId == CourseId::RailYard ? RailSignature : CourseSignature, MaxRacers);
   }
 
   bool rematch(uint32_t now) {
@@ -156,7 +187,13 @@ struct RaceSession {
     room.update(now);
     if (room.startEvent) {
       room.startEvent = false;
-      race.begin(room.active());
+      const uint8_t seats = room.active();
+      bool wide = true;
+      // The host and all guests must predict the same drivable road edge.
+      // Older guests leave this previously unused input byte at zero.
+      for (uint8_t i=1;i<MaxRacers;++i)
+        if ((seats & (1<<i)) && room.inputs[i][ShoulderInput]!=1) wide=false;
+      race.begin(seats, courseId, cars, wide);
       previous = race;
       for (uint8_t i=0;i<MaxRacers;++i) {
         applied[i]=controls[i].boost;
@@ -212,19 +249,47 @@ struct RaceSession {
       room.inputs[room.local][0]=keys.held;
       room.inputs[room.local][1]=keys.boost;
       room.inputs[room.local][2]=keys.pause;
+      room.inputs[room.local][3]=uint8_t(localCar);
+      room.inputs[room.local][ShoulderInput]=1;
     }
     room.write(packet);
   }
 
   bool receive(const uint8_t *mac, const uint8_t *packet, uint8_t size, uint32_t now) {
     ConsoleRoom::Room next=room;
+    if (!room.host && !room.room && size == RacePacketSize) {
+      // Rail Yard sessions retain SR06. Older games never join SR07 rooms.
+      if (!memcmp(packet, CourseSignature, 4)) memcpy(next.magic, CourseSignature, 4);
+      else if (!memcmp(packet, RailSignature, 4)) memcpy(next.magic, RailSignature, 4);
+    }
     if (!next.receive(mac,packet,size,now)) return false;
     if (room.host) {
-      for (uint8_t i=1;i<MaxRacers;++i) if (next.inputs[i][0]>15) return false;
+      for (uint8_t i=1;i<MaxRacers;++i)
+        if (next.inputs[i][0]>15 || next.inputs[i][3]>=CarCount) return false;
       room=next;
-      for (uint8_t i=1;i<MaxRacers;++i) controls[i]={room.inputs[i][0],room.inputs[i][1],room.inputs[i][2]};
+      for (uint8_t i=1;i<MaxRacers;++i) {
+        controls[i]={room.inputs[i][0],room.inputs[i][1],room.inputs[i][2]};
+        // Default zero is Classic, including packets from older guests.
+        if (room.phase==ConsoleRoom::Lobby) cars[i]=CarId(room.inputs[i][3]);
+      }
       return true;
     }
+    const uint8_t advertised = next.snapshot[CourseByte];
+    if (advertised >= CourseCount ||
+        (memcmp(next.magic, RailSignature, 4) == 0) != (advertised == 0) ||
+        (room.room && advertised != uint8_t(courseId))) return false;
+    const auto track = CourseId(advertised);
+    const uint8_t protocol = next.snapshot[CarProtocolByte];
+    if (protocol != 0 && protocol != CarProtocol) return false;
+    CarId advertisedCars[MaxRacers]{};
+    if (protocol == CarProtocol) {
+      for (uint8_t i = 0; i < MaxRacers; ++i) {
+        const uint8_t vehicle = next.snapshot[CarBytes + i] & ~OffRoadBit;
+        if (vehicle >= CarCount) return false;
+        advertisedCars[i] = CarId(vehicle);
+      }
+    }
+
     if (next.epoch!=room.epoch) {
       haveSnapshot=false;
       memset(controls,0,sizeof(controls));
@@ -232,7 +297,7 @@ struct RaceSession {
     }
     if (next.phase==ConsoleRoom::Playing || next.phase==ConsoleRoom::Finished) {
       Race snapshot;
-      if (!decode(next, snapshot) || next.local>=MaxRacers) return false;
+      if (!decode(next, snapshot, track, advertisedCars, protocol == CarProtocol) || next.local>=MaxRacers) return false;
       previous=haveSnapshot ? race : snapshot;
       race=snapshot;
       const Trial &car=race.players[next.local].car;
@@ -255,6 +320,9 @@ struct RaceSession {
       snapshotAt=viewAt=now;
     }
     room=next;
+    courseId=track;
+    carProtocol=protocol==CarProtocol;
+    memcpy(cars,advertisedCars,sizeof(cars));
     return true;
   }
 
@@ -264,6 +332,14 @@ private:
     memset(b,0,ConsoleRoom::DATA_SIZE);
     BlockBattle::put32(b,race.clock);
     b[4]=race.active | (race.paused ? 128 : 0);
+    b[CourseByte]=uint8_t(courseId);
+    b[CarProtocolByte]=CarProtocol;
+    b[ShoulderByte]=race.wideShoulder;
+    for (uint8_t i=0;i<MaxRacers;++i) {
+      const bool racing = room.phase==ConsoleRoom::Playing || room.phase==ConsoleRoom::Finished;
+      const auto &car = race.players[i].car;
+      b[CarBytes+i] = racing ? uint8_t(car.carId) | (car.offRoad ? OffRoadBit : 0) : uint8_t(cars[i]);
+    }
     for(uint8_t i=0;i<MaxRacers;++i) {
       if (!(race.active & (1<<i))) continue;
       const Driver &driver=race.players[i];
@@ -285,10 +361,10 @@ private:
     }
   }
 
-  static bool decode(const ConsoleRoom::Room &from, Race &out) {
+  static bool decode(const ConsoleRoom::Room &from, Race &out, CourseId id, const CarId *grid, bool modern) {
     const uint8_t *b=from.snapshot;
     if ((b[4]&127)!=from.active()) return false;
-    out.begin(b[4]&127);
+    out.begin(b[4]&127, id, grid, modern && b[ShoulderByte]==1);
     out.paused=b[4]&128;
     out.clock=BlockBattle::get32(b);
     out.done=from.phase==ConsoleRoom::Finished;
@@ -305,7 +381,7 @@ private:
       driver.finishMs=BlockBattle::get32(p+12);
       driver.place=p[16];
       if(x>720*16 || y>890*16 || heading<-25737 || heading>25737 ||
-         travel<-25737 || travel>25737 || p[6]>BoostTopSpeed ||
+         travel<-25737 || travel>25737 || p[6]>carSpec(car.carId).boostSpeed ||
          p[7]>79 || p[8]>10 || (flags&3)>RaceLaps || p[10]>3 || p[11]>100 ||
          driver.finishMs>out.clock || driver.place>from.players() ||
          bool(driver.place)!=bool(driver.finishMs) || bool(driver.place)!=((flags&3)==RaceLaps) ||
@@ -330,6 +406,8 @@ private:
       car.elapsed=driver.finishMs ? driver.finishMs : out.clock;
       car.finished=driver.place!=0;
       car.drifting=flags&128;
+      car.legacyEdge=!modern;
+      car.offRoad=modern && (b[CarBytes+i]&OffRoadBit);
       driver.drafting=flags&64;
       driver.draftMs=uint32_t(p[11])*DraftChargeMs/100;
     }

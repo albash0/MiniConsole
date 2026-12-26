@@ -103,16 +103,30 @@ setting sets the difficulty and winter deadline.
 
 ### Switchback Sprint (TFT)
 
-Choose **Time Trial** to race Rail Yard solo and save your fastest lap. Choose
-**Host Race** on one console and **Join Race** on the other one to four
-consoles using v4.8.2. Guests press A to ready up and the host presses A to
-start a two-lap race. At the results, the host presses A once to race again
-with the same group.
+Use Left/Right on **Time Trial** to choose **Rail Yard**, **Cliff Road**, or
+**Floodway**. Cliff Road climbs through narrow switchbacks, then descends
+through hairpins. Floodway winds around the marsh and offers a boost-gated
+shortcut along a wet causeway. Each car has separate lap records. The revised
+Cliff Road and Floodway circuits start new best times.
 
-Left and Right steer, A accelerates, and B spends a boost charge. Save one for
-the yellow shortcut gate if you want to cut across the yard. Stay close behind
-another moving car to fill the draft meter and earn another charge. In solo
-play, Up pauses and Down restarts. Hold Up to leave a wireless race.
+Choose **Endless** to race through five environments on a route that changes
+each run. Checkpoints restore time and award a boost charge. Gaps between
+checkpoints grow from 64 m to about 86 m as the run progresses.
+
+Choose a car in the **Garage**. Classic is balanced, Vector turns in quickly,
+Rocket is fastest on straights, and Rally carries more speed on dirt. The dirt
+shoulder slows the car gradually and leaves room to steer back onto the road.
+
+For a two-lap wireless race, choose **Host Race** on one console and
+**Join Race** on the other one to four. The host chooses the multiplayer
+circuit. Guests press A to ready up. The host presses A to start, and presses
+A again at the results to rematch. Follow another moving car to draft and
+earn a boost charge. The wider dirt shoulder applies in wireless races when
+every console supports it.
+
+Left/Right steer, A accelerates, Up boosts, and B brakes or drifts while
+steering. Down pauses. In the solo pause menu, Up restarts and B returns to
+the game's menu.
 
 ### Pocket Partners (two to four consoles, v4.8)
 

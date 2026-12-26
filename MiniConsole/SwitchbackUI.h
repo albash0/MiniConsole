@@ -8,17 +8,31 @@ struct Pixel { int16_t x, y; };
 constexpr uint16_t Yard = 0x2949, Asphalt = 0x4AB0, Edge = 0xBDD9;
 constexpr uint16_t Dark = 0x1084, White = 0xF7BE, Gold = 0xFE27, Aqua = 0x5F5D;
 
+struct CoursePaint {
+  uint16_t ground, asphalt, edge, dash, accent;
+};
+constexpr CoursePaint Paints[] = {
+  {Yard, Asphalt, Edge, 0x8392, Aqua},
+  {0x7286, 0x530D, 0xF737, 0xA552, 0xFE67},
+  {0x194B, 0x29AF, 0x9E1E, 0x53B9, 0x6F5F},
+  {0x1B05, 0x4AAC, 0xAE19, 0x738E, 0xAFE4},
+  {0xD611, 0x7BAE, 0xFFF3, 0xB5B3, 0xFDAC},
+};
+static_assert(sizeof(Paints) / sizeof(*Paints) == uint8_t(Terrain::Count), "Each environment has its own palette");
+inline const CoursePaint &paint(Terrain terrain) { return Paints[uint8_t(terrain)]; }
+
 struct Camera {
   Point position, ahead, across;
   float anchorY;
   explicit Camera(const Trial &race) : position(race.car), ahead(forward(race.camera)),
       across(side(ahead)), anchorY(103 + 8 * clamp(race.speed / TopSpeed, 0, 1)) {}
+  float depth(Point p) const { return dot(p - position, ahead); }
   Pixel project(Point p, float height = 0) const {
     Point offset = p - position;
     // Every mark on the ground uses the same tilt and scale. Straight rails
     // stay straight and their ties meet them at any steering angle.
     const float x = 120 + dot(offset, across) * 1.10f;
-    const float y = anchorY - dot(offset, ahead) * 0.64f - height * 1.10f;
+    const float y = anchorY - depth(p) * 0.64f - height * 1.10f;
     return {int16_t(std::lround(x)), int16_t(std::lround(y))};
   }
 };
@@ -43,12 +57,13 @@ inline Point roadNormal(const Point *p, int n, int i, bool closed) {
   return (before + after) * (1.0f / (1 + dot(before, after)));
 }
 
-void road(const Camera &cam, const Point *p, int n, float width, bool closed, bool markings) {
+void road(const Camera &cam, const Point *p, int n, float width, bool closed, bool markings,
+          const CoursePaint &palette = Paints[0]) {
   const int span = n - !closed;
   for (int i = 0; i < span; ++i) {
     int j = (i+1)%n;
     Point a = roadNormal(p,n,i,closed) * width, b = roadNormal(p,n,j,closed) * width;
-    quad(cam.project(p[i]-a), cam.project(p[i]+a), cam.project(p[j]+b), cam.project(p[j]-b), Asphalt);
+    quad(cam.project(p[i]-a), cam.project(p[i]+a), cam.project(p[j]+b), cam.project(p[j]-b), palette.asphalt);
   }
   if (!markings) return;
   for (int i = 0; i < span; ++i) {
@@ -57,10 +72,10 @@ void road(const Camera &cam, const Point *p, int n, float width, bool closed, bo
     const float distance = length(d);
     if (length(p[i]-cam.position) > distance + 220) continue;
     Point a = roadNormal(p,n,i,closed)*(width-1.5f), b=roadNormal(p,n,j,closed)*(width-1.5f);
-    line(cam.project(p[i]-a),cam.project(p[j]-b),Edge);
-    line(cam.project(p[i]+a),cam.project(p[j]+b),Edge);
+    line(cam.project(p[i]-a),cam.project(p[j]-b),palette.edge);
+    line(cam.project(p[i]+a),cam.project(p[j]+b),palette.edge);
     for (float along = 10; along+8 < distance; along += 23) {
-      line(cam.project(p[i]+d*(along/distance)),cam.project(p[i]+d*((along+8)/distance)),0x8392);
+      line(cam.project(p[i]+d*(along/distance)),cam.project(p[i]+d*((along+8)/distance)),palette.dash);
     }
   }
 }
@@ -136,23 +151,78 @@ void scenery(const Camera &cam) {
   }
 }
 
-void gate(const Camera &cam, bool open) {
-  uint16_t color=open?Aqua:Gold;
-  stripe(cam,BoostGate,color);
-  for(int sideIndex : {-1, 1}) {
-    Point p=Gate+Point{0,sideIndex*(CutHalf+1)};
-    Pixel foot=cam.project(p), top=cam.project(p,11);
-    c().fillRect(top.x-2,top.y,5,foot.y-top.y+1,Dark);
-    c().drawFastVLine(top.x,top.y,foot.y-top.y,color);
-    c().drawFastHLine(top.x-2,top.y,5,color);
+void gatePost(const Camera &cam, Point p, uint16_t color) {
+  Pixel foot=cam.project(p), top=cam.project(p,11);
+  c().fillRect(top.x-2,top.y,5,foot.y-top.y+1,Dark);
+  c().drawFastVLine(top.x,top.y,foot.y-top.y,color);
+  c().drawFastHLine(top.x-2,top.y,5,color);
+}
+
+void puddle(const Camera &cam, const Puddle &pool) {
+  if (dot(pool.center-cam.position,pool.center-cam.position) > 235*235) return;
+  constexpr Point outline[] = {
+    {1,0},{0.72f,0.72f},{0,1},{-0.72f,0.72f},{-1,0},{-0.72f,-0.72f},{0,-1},{0.72f,-0.72f}
+  };
+  const Pixel center = cam.project(pool.center);
+  for (int i = 0; i < 8; ++i) {
+    const auto a = outline[i], b = outline[(i+1)%8];
+    const Pixel e = cam.project(pool.center + Point{a.x*pool.radius.x,a.y*pool.radius.y});
+    const Pixel f = cam.project(pool.center + Point{b.x*pool.radius.x,b.y*pool.radius.y});
+    c().fillTriangle(center.x,center.y,e.x,e.y,f.x,f.y,0x33B5);
+    line(e,f,0x55FC);
+  }
+  line(cam.project(pool.center+Point{-pool.radius.x*0.57f,-3}),
+       cam.project(pool.center+Point{pool.radius.x*0.12f,-3}),0x965F);
+}
+
+void splash(const Camera &cam, const Trial &race, uint32_t now) {
+  if (race.speed < 26) return;
+  const Point front = forward(race.travel), across = side(front);
+  const float spray = 8 + (now / 40) % 5;
+  for (int wheel : {-1,1}) {
+    const Point p = race.car - front * 8 + across * (5 * wheel);
+    line(cam.project(p,2),cam.project(p-front*spray+across*(wheel*4),3),0xAE9F);
   }
 }
 
-void car(const Camera &cam, const Trial &race, uint16_t paint) {
+void landmark(const Camera &cam, Point p, Terrain terrain, unsigned variant) {
+  const Point offset = p - cam.position;
+  if (dot(offset,offset) > 230*230) return;
+  if (terrain == Terrain::Rail) {
+    container(cam,{p.x-12,p.y-19,24,float(33+variant%4*6),bool(variant%3)});
+  } else if (terrain == Terrain::Cliff) {
+    const float w = 18 + variant % 11, height = 14 + variant % 13;
+    const Point a=p+Point{-w,-21}, b=p+Point{w,-13}, d=p+Point{w+3,10}, e=p+Point{-w*0.7f,25};
+    quad(cam.project(a),cam.project(b),cam.project(d),cam.project(e),0x59A3);
+    quad(cam.project(a,height),cam.project(e,height),cam.project(e),cam.project(a),0x8368);
+    quad(cam.project(e,height),cam.project(d,height),cam.project(d),cam.project(e),0x9C29);
+    quad(cam.project(a,height),cam.project(b,height),cam.project(d,height),cam.project(e,height),0xD5CC);
+    line(cam.project(a,height),cam.project(d,height),0xFF10);
+  } else if (terrain == Terrain::Pine) {
+    const Pixel base = cam.project(p), tip = cam.project(p, 21 + variant % 11);
+    line(cam.project(p+Point{2,4}),cam.project(p+Point{17,10}),0x1082);
+    c().drawFastVLine(base.x,base.y-8,9,0x8348);
+    c().fillTriangle(tip.x,tip.y,base.x-11,base.y-3,base.x+11,base.y-3,0x1346);
+    c().fillTriangle(tip.x,tip.y,base.x-7,base.y-10,base.x+8,base.y-11,0x3D4A);
+  } else if (terrain == Terrain::Flood) {
+    puddle(cam,{p,{17+float(variant%6),13}});
+    const Pixel top=cam.project(p+Point{11,-5},7), bottom=cam.project(p+Point{11,-5});
+    line(top,bottom,0x6BD3);
+    c().drawFastHLine(top.x-3,top.y,7,Gold);
+  } else {
+    const Point a=p+Point{-22,0}, b=p+Point{-6,-12}, d=p+Point{18,-2}, e=p+Point{5,12};
+    quad(cam.project(a),cam.project(b),cam.project(d),cam.project(e),0xF6DB);
+    line(cam.project(a),cam.project(d),0xA484);
+    line(cam.project(b),cam.project(e),0xEEE6);
+  }
+}
+
+void car(const Camera &cam, const Trial &race, uint16_t paint, float scale = 1) {
+  const auto &spec = carSpec(race.carId);
   const Point facing=forward(race.heading);
   const Point sideways=side(facing);
   auto project=[&](float x,float y,float z=0) {
-    return cam.project(race.car+sideways*x+facing*y,z);
+    return cam.project(race.car+sideways*(x*spec.width*scale)+facing*(y*spec.length*scale),z*scale);
   };
   auto body=[&](float x1,float y1,float x2,float y2,float z,uint16_t ink) {
     quad(project(x1,y1,z),project(x2,y1,z),project(x2,y2,z),project(x1,y2,z),ink);
@@ -167,6 +237,12 @@ void car(const Camera &cam, const Trial &race, uint16_t paint) {
       c().drawPixel(dust.x,dust.y,Edge);
     }
   }
+  if (race.offRoad && race.speed > 20) {
+    for (int tire : {-1, 1}) {
+      const Pixel plume = project(tire*7,-13-int(race.elapsed/32%6),1);
+      c().drawFastHLine(plume.x,plume.y,3,0xD58B);
+    }
+  }
   if(race.boostMs) {
     for(int i=-1;i<=1;++i) {
       float length=4+int((race.elapsed/16+i+4)%6);
@@ -178,11 +254,90 @@ void car(const Camera &cam, const Trial &race, uint16_t paint) {
   body(5,-7,7,7,2,0);
   body(-5,-9,5,10,3,0x25BA);
   body(-4,-6,4,8,5,paint);
+  if (race.carId == CarId::Vector) body(-1,-5,1,7,5,White);
+  if (race.carId == CarId::Rocket) body(-5,-9,5,-7,6,paint);
+  if (race.carId == CarId::Rally) body(-5,7,5,9,5,Dark);
   line(project(-3,5,5),project(3,5,5),Dark);
   line(project(-3,-4,5),project(3,-4,5),Dark);
   body(-5,-9,-2,-7,3,0xFA49);
   body(2,-9,5,-7,3,0xFA49);
   if(race.bumpMs>90) line(project(-7,-3),project(-11,-5),Gold);
+}
+
+enum class Prop : uint8_t { Landmark, Container, GatePost, ArrowSign, TimeSign, Car };
+
+struct Scene {
+  const Camera &cam;
+  struct Object {
+    float depth;
+    Prop kind;
+    Point base;
+    unsigned detail;
+    Terrain terrain;
+    const Trial *driver;
+  };
+  // The busiest fixed track can place two props per segment, plus the
+  // shortcut sign, gate posts, and all racers.
+  static constexpr int Capacity = 2 * maxCoursePoints() + 3 + MaxRacers;
+  Object objects[Capacity];
+  int count = 0;
+
+  void add(Prop kind, Point base, unsigned detail = 0, Terrain terrain = Terrain::Rail,
+           const Trial *driver = nullptr) {
+    const Point offset = base - cam.position;
+    if (dot(offset, offset) > 235 * 235 || count >= Capacity) return;
+    const float depth = cam.depth(base);
+    // Sort by the ground anchor in camera space. Screen positions of tops
+    // depend on height and cannot tell which object should cover the other.
+    int at = count++;
+    for (; at > 0 && objects[at-1].depth < depth; --at) objects[at] = objects[at-1];
+    objects[at] = {depth, kind, base, detail, terrain, driver};
+  }
+
+  void draw() const {
+    for (int i = 0; i < count; ++i) {
+      const auto &object = objects[i];
+      switch (object.kind) {
+        case Prop::Landmark: landmark(cam,object.base,object.terrain,object.detail); break;
+        case Prop::Container: container(cam,Containers[object.detail]); break;
+        case Prop::GatePost: gatePost(cam,object.base,object.detail); break;
+        case Prop::Car: car(cam,*object.driver,object.detail); break;
+        case Prop::ArrowSign: {
+          const Pixel sign = cam.project(object.base,8);
+          if (object.detail) {
+            c().fillRoundRect(sign.x-10,sign.y-5,22,11,2,Dark);
+            TFTUI::small(sign.x-8,sign.y-3,"CUT",Gold);
+          } else {
+            c().fillRect(sign.x-2,sign.y-2,13,9,Dark);
+            c().drawLine(sign.x,sign.y+2,sign.x+8,sign.y+2,Gold);
+            c().drawLine(sign.x+5,sign.y-1,sign.x+8,sign.y+2,Gold);
+            c().drawLine(sign.x+5,sign.y+5,sign.x+8,sign.y+2,Gold);
+          }
+          break;
+        }
+        case Prop::TimeSign: {
+          const Pixel sign = cam.project(object.base,9);
+          c().fillRoundRect(sign.x-8,sign.y-5,17,11,2,Dark);
+          TFTUI::small(sign.x-5,sign.y-3,"+T",Aqua);
+          break;
+        }
+      }
+    }
+  }
+};
+
+void courseScenery(Scene &scene, const Course &track) {
+  for (uint8_t i = 0; i < track.roadCount; ++i) {
+    const Point a = track.road[i], b = track.road[(i+1)%track.roadCount];
+    const Point mid = a + (b-a)*0.52f;
+    const Point offset = mid - scene.cam.position;
+    if (dot(offset,offset) > 300*300) continue;
+    const Point across = side(unit(b-a));
+    for (int edge : {-1, 1}) {
+      const Point p = mid + across * (edge * (track.half + 35 + i%4*7));
+      if (roadAt(p,true,track).margin < -22) scene.add(Prop::Landmark,p,i*3+edge+1,track.terrain);
+    }
+  }
 }
 
 void timeText(char (&label)[20], uint32_t ms) {
@@ -193,22 +348,61 @@ void timeText(char (&label)[20], uint32_t ms) {
 constexpr uint16_t DriverColor[MaxRacers] = {Aqua, 0xFE48, 0xFA09, 0xBD3F, 0x87ED};
 static_assert(sizeof(DriverColor)/sizeof(*DriverColor)==MaxRacers, "Every seat has a distinct color");
 
+void garage() {
+  using namespace SwitchbackApp;
+  TFTUI::usePalette(menuTheme);
+  c().fillScreen(TFTUI::BG);
+  TFTUI::heading("GARAGE");
+
+  const auto &spec = carSpec(pendingCar);
+  c().fillRoundRect(7, 32, 89, 80, 6, TFTUI::PANEL);
+  Trial preview;
+  preview.car = {0,0};
+  preview.carId = pendingCar;
+  Camera cam(preview);
+  cam.position.x = 62;
+  cam.anchorY = 66;
+  car(cam,preview,spec.paint,2.4f);
+  TFTUI::text(15,98,spec.name,TFTUI::TEXT,&FreeSansBold9pt7b);
+
+  const char *labels[] = {"Top speed", "Acceleration", "Cornering", "Dirt pace"};
+  const float values[] = {
+    (spec.topSpeed-145)/64, (spec.acceleration-123)/63,
+    (0.5f*spec.turn+0.5f*spec.grip-0.65f)/0.63f, (1.20f-spec.dirtDrag)/0.53f
+  };
+  for (int i=0;i<4;++i) {
+    const int y = 34+i*16;
+    TFTUI::small(106,y,labels[i],TFTUI::TEXT);
+    c().fillRoundRect(182,y+1,48,5,2,TFTUI::BORDER);
+    const int w = int(48*clamp(values[i],0,1));
+    if (w) c().fillRoundRect(182,y+1,w,5,2,TFTUI::ACCENT);
+  }
+  TFTUI::small(106,103,spec.description,TFTUI::MUTED);
+  TFTUI::footer(garageError ? "SAVE FAILED   A: RETRY" : "L/R: CAR  A: SELECT  B: BACK");
+}
+
 bool lobby(uint32_t now) {
   using namespace SwitchbackApp;
   TFTUI::usePalette(menuTheme);
   c().fillScreen(TFTUI::BG);
   if (page==Choose) {
-    TFTUI::heading("RAIL YARD");
-    TFTUI::row(44,"Time Trial","SOLO",selected==Solo);
-    TFTUI::row(72,"Host Race","2-5",selected==Host);
-    TFTUI::row(100,"Join Race","ESP-NOW",selected==Join);
-    TFTUI::footer(radioError?"RADIO FAILED   A: RETRY":"U/D: SELECT   A: OPEN   B: BACK");
+    TFTUI::heading("SWITCHBACK SPRINT");
+    constexpr const char *Modes[ModeCount] = {"Time Trial", "Endless", "Host Race", "Join Race", "Garage"};
+    const bool trackPicker = selected == Solo || selected == Host;
+    const char *detail = trackPicker ? terrainName(course(selectedCourse).terrain) :
+                         selected == Garage ? carSpec(selectedCar).name : nullptr;
+    TFTUI::row(49,Modes[(selected+ModeCount-1)%ModeCount],nullptr,false);
+    TFTUI::row(78,Modes[selected],detail,true);
+    TFTUI::row(107,Modes[(selected+1)%ModeCount],nullptr,false);
+    TFTUI::footer(radioError ? "RADIO FAILED   A: RETRY" :
+      trackPicker ? "L/R: TRACK   A: OPEN   B: BACK" : "A: OPEN   B: BACK");
     return true;
   }
 
   const auto &room=match.room;
   if (room.phase==ConsoleRoom::Playing && !room.leaving) return false;
-  TFTUI::heading(room.phase==ConsoleRoom::Finished?"RACE RESULTS":"RAIL YARD / TWO LAPS");
+  TFTUI::heading(room.phase==ConsoleRoom::Finished?"RACE RESULTS":
+    room.room ? terrainName(course(match.courseId).terrain) : "JOIN RACE");
   char label[32];
   if(room.leaving || room.phase==ConsoleRoom::Closed) {
     TFTUI::center(70,room.leaving?"Leaving room...":"Room closed",TFTUI::TEXT);
@@ -238,13 +432,14 @@ bool lobby(uint32_t now) {
     return true;
   }
 
-  if(room.room) snprintf(label,sizeof(label),"ROOM %04u   %u/5",unsigned(room.room%10000),room.players());
+  if(room.room) snprintf(label,sizeof(label),"ROOM %04u   %u/5   %s",unsigned(room.room%10000),room.players(),
+    match.carProtocol ? "2 LAPS" : "CLASSIC ONLY");
   else snprintf(label,sizeof(label),"Looking for host...");
   TFTUI::small(12,32,label,TFTUI::MUTED);
   for(uint8_t i=0;i<MaxRacers;++i) {
     const auto &seat=room.seats[i];
-    snprintf(label,sizeof(label),"%c %-10s  %s",i==room.local?'>':' ',seat.token?seat.name:"-",
-      !seat.token?"":room.ready & (1<<i)?"READY":"WAITING");
+    snprintf(label,sizeof(label),"%c %-10s %-7s %s",i==room.local?'>':' ',seat.token?seat.name:"-",
+      seat.token?carSpec(match.cars[i]).name:"",!seat.token?"":room.ready&(1<<i)?"READY":"WAITING");
     TFTUI::small(12,46+i*13,label,seat.token?DriverColor[i]:TFTUI::MUTED);
   }
   if(room.phase==ConsoleRoom::Countdown) {
@@ -256,24 +451,94 @@ bool lobby(uint32_t now) {
   return true;
 }
 
-void drawRivals(const Camera &cam, const RaceSession &match, uint32_t now) {
+void queueRivals(Scene &scene, Trial (&views)[MaxRacers], const RaceSession &match, uint32_t now) {
   const float blend=match.room.host ? 1.0f : clamp((now-match.snapshotAt)/42.0f,0,1);
   for(uint8_t i=0;i<MaxRacers;++i) {
     if (i==match.room.local || !(match.race.active&(1<<i))) continue;
     const Trial &next=match.race.players[i].car, &prev=match.previous.players[i].car;
     if(next.finished) continue;
     const Point p=prev.car+(next.car-prev.car)*blend;
-    if(dot(p-cam.position,p-cam.position)>205*205) continue;
-    const Point front=forward(angle(prev.heading+angle(next.heading-prev.heading)*blend));
-    const Point across=side(front);
-    const Point nose=p+front*6, rear=p-front*6;
-    quad(cam.project(nose-across*5),cam.project(nose+across*5),
-         cam.project(rear+across*5),cam.project(rear-across*5),Dark);
-    quad(cam.project(nose-across*4,4),cam.project(nose+across*4,4),
-         cam.project(rear+across*4,4),cam.project(rear-across*4,4),DriverColor[i]);
-    const Point glass=p+front*2;
-    line(cam.project(glass-across*3,4),cam.project(glass+across*3,4),Dark);
-    if(next.boostMs) line(cam.project(rear),cam.project(rear-front*4),Gold);
+    Trial &view=views[i];
+    view=next;
+    view.car=p;
+    view.heading=angle(prev.heading+angle(next.heading-prev.heading)*blend);
+    scene.add(Prop::Car,p,DriverColor[i],Terrain::Rail,&view);
+  }
+}
+
+void endlessRun(uint32_t now) {
+  using namespace SwitchbackApp;
+  const Trial &race = endless.car;
+  const Camera cam(race);
+  const Terrain terrain = endless.terrain();
+  const auto &palette = paint(terrain);
+  c().fillScreen(palette.ground);
+  Scene scene{cam};
+  for (int i = 1; i < EndlessRun::PointCount; ++i) {
+    const Point p = endless.road[i];
+    if (std::fabs(p.y - race.car.y) > 218) continue;
+    const uint32_t id = endless.origin / EndlessRun::Segment + i;
+    const Point across = roadNormal(endless.road,EndlessRun::PointCount,i,false);
+    const float edge = id % 2 ? 65.0f : -65.0f;
+    const Terrain roadside = endless.terrainAt(p.y);
+    scene.add(Prop::Landmark,p+across*edge, id, roadside);
+    if (id % 3 == 0) scene.add(Prop::Landmark,p-across*edge, id+1, roadside);
+  }
+  road(cam, endless.road, EndlessRun::PointCount, EndlessRun::Width, false, true, palette);
+  for (int i = 1; i + 1 < EndlessRun::PointCount; ++i) {
+    Puddle pool;
+    if (endless.puddleAt(i,pool)) puddle(cam,pool);
+  }
+  if (endless.wet(race.car)) splash(cam,race,now);
+  if (std::fabs(endless.gateY - race.car.y) < 220) {
+    const Line gate = endless.checkpointLine();
+    stripe(cam,gate,Aqua,true);
+    scene.add(Prop::TimeSign,gate.center+Point{gate.half+7,0});
+  }
+  scene.add(Prop::Car,race.car,carSpec(race.carId).paint,terrain,&race);
+  scene.draw();
+
+  char label[22];
+  c().fillRect(0, 0, 240, 18, Dark);
+  snprintf(label, sizeof(label), "%lu M", static_cast<unsigned long>(endless.metres()));
+  TFTUI::small(6, 5, label, White);
+  snprintf(label, sizeof(label), "%lu.%lu S", static_cast<unsigned long>(endless.remaining / 1000),
+           static_cast<unsigned long>(endless.remaining / 100 % 10));
+  const uint16_t timerColor = endless.remaining < 2600 ? 0xFA49 : Aqua;
+  TFTUI::small(100, 3, label, timerColor);
+  c().drawFastHLine(94, 13, 52, Edge);
+  c().drawFastHLine(94, 13, int(52 * endless.remaining / EndlessRun::ClockCap), timerColor);
+  TFTUI::small(159, 5, "BOOST", White);
+  for (int i = 0; i < 3; ++i) {
+    c().drawRect(193 + i * 14, 4, 11, 9, 0x738D);
+    if (i < race.charges) c().fillRect(194 + i * 14, 5, 9, 7, Gold);
+  }
+
+  c().fillRect(0, 123, 240, 12, Dark);
+  if (!race.started) TFTUI::small(6,126,"A: GAS    CHECKPOINTS ADD TIME",White);
+  else if (endless.checkpoints && now - checkpointAt < 1100 && endless.lastBonus) {
+    snprintf(label, sizeof(label), "+%lu.%lu S", static_cast<unsigned long>(endless.lastBonus / 1000),
+             static_cast<unsigned long>(endless.lastBonus / 100 % 10));
+    TFTUI::small(6, 126, label, Gold);
+  } else {
+    snprintf(label, sizeof(label), "BEST %lu M", static_cast<unsigned long>(distanceRecord));
+    TFTUI::small(6, 126, label, Aqua);
+  }
+  if (race.started) {
+    TFTUI::small(100, 126, terrainName(terrain), palette.accent);
+    TFTUI::small(184, 126, "DN:PAUSE", White);
+  }
+
+  if (paused || race.finished) {
+    c().fillRoundRect(32, 36, 176, 72, 6, Dark);
+    c().drawRoundRect(32, 36, 176, 72, 6, Aqua);
+    TFTUI::center(56, paused ? "PAUSED" : newRecord ? "NEW BEST" : "TIME'S UP", Gold, &FreeSansBold9pt7b);
+    snprintf(label, sizeof(label), "%lu m", static_cast<unsigned long>(endless.metres()));
+    TFTUI::center(77, label, White);
+    if (paused) {
+      TFTUI::center(89, "A / DOWN: RESUME", White, nullptr);
+      TFTUI::center(99, "UP: RESTART   B: BACK", White, nullptr);
+    } else TFTUI::center(94, "A: RACE AGAIN    B: BACK", White, nullptr);
   }
 }
 
@@ -281,45 +546,43 @@ bool render(uint32_t now) {
   if(screen!=RACE_SCREEN) return false;
   using namespace SwitchbackApp;
   c().setRotation(flipped ? 2 : 0);
-  if(page!=TimeTrial && lobby(now)) return true;
+  if (page == GaragePage) { SwitchbackUI::garage(); return true; }
+  if (page == Endurance) { endlessRun(now); return true; }
+  if (page != TimeTrial && lobby(now)) return true;
   const bool online=page==Wireless;
   const Driver *local=online && match.room.local<MaxRacers ? &match.race.players[match.room.local] : nullptr;
   if (online && !local) return true;
   const Trial &race=online ? (match.room.host ? local->car : match.localView) : trial;
-  c().fillScreen(Yard);
+  const auto &track = race.track();
+  const auto &palette = paint(track.terrain);
+  c().fillScreen(palette.ground);
   const Camera cam(race);
-  scenery(cam);
-  road(cam,Shortcut,CutCount,CutHalf,false,false);
-  road(cam,Main,MainCount,RoadHalf,true,true);
-  // Amber dashes lead around the corner that awards a charge.
-  line(cam.project({399,521}),cam.project({398,543}),Gold);
-  line(cam.project({398,547}),cam.project({409,566}),Gold);
-  stripe(cam,StartLine,White,true);
-  gate(cam,race.shortcut || (race.checkpoint==1 && race.boostMs));
-  // The approach marker enters view before the gate itself.
-  Pixel sign=cam.project({166,239},8);
-  c().fillRect(sign.x-2,sign.y-2,13,9,Dark);
-  c().drawLine(sign.x,sign.y+2,sign.x+8,sign.y+2,Gold);
-  c().drawLine(sign.x+5,sign.y-1,sign.x+8,sign.y+2,Gold);
-  c().drawLine(sign.x+5,sign.y+5,sign.x+8,sign.y+2,Gold);
-
-  int order[sizeof(Containers)/sizeof(*Containers)], count=0;
-  for(int i=0;i<int(sizeof(Containers)/sizeof(*Containers));++i) {
-    const auto &box=Containers[i];
-    Point delta=Point{box.x+box.w/2,box.y+box.h/2}-cam.position;
-    if(dot(delta,delta)>235*235) continue;
-    float depth=dot(delta,cam.ahead);
-    int at=count++;
-    while(at>0) {
-      const auto &other=Containers[order[at-1]];
-      if(dot(Point{other.x+other.w/2,other.y+other.h/2}-cam.position,cam.ahead)>=depth) break;
-      order[at]=order[at-1];--at;
+  Scene scene{cam};
+  if (track.terrain == Terrain::Rail) scenery(cam);
+  else courseScenery(scene, track);
+  road(cam,track.cut,track.cutCount,track.cutHalf,false,false,palette);
+  road(cam,track.road,track.roadCount,track.half,true,true,palette);
+  for (uint8_t i=0;i<track.waterCount;++i) puddle(cam,track.water[i]);
+  if (wetAt(track,race.car)) splash(cam,race,now);
+  stripe(cam,track.start,White,true);
+  const uint16_t gateInk = race.shortcut || (race.checkpoint==1 && race.boostMs) ? Aqua : Gold;
+  stripe(cam,track.gate,gateInk);
+  const Point across = side(track.gate.direction) * (track.gate.half+1);
+  scene.add(Prop::GatePost,track.gate.center-across,gateInk);
+  scene.add(Prop::GatePost,track.gate.center+across,gateInk);
+  scene.add(Prop::ArrowSign,track.cut[0]+Point{26,-13},race.layout==Layout::TimeTrial && track.terrain!=Terrain::Rail);
+  if (track.terrain == Terrain::Rail) {
+    line(cam.project({399,521}),cam.project({398,543}),Gold);
+    line(cam.project({398,547}),cam.project({409,566}),Gold);
+    for(unsigned i=0;i<sizeof(Containers)/sizeof(*Containers);++i) {
+      const auto &box=Containers[i];
+      scene.add(Prop::Container,{box.x+box.w/2,box.y+box.h/2},i);
     }
-    order[at]=i;
   }
-  for(int i=0;i<count;++i) container(cam,Containers[order[i]]);
-  if (online) drawRivals(cam,match,now);
-  car(cam,race,online?DriverColor[match.room.local]:Aqua);
+  Trial rivalViews[MaxRacers];
+  if (online) queueRivals(scene,rivalViews,match,now);
+  scene.add(Prop::Car,race.car,online?DriverColor[match.room.local]:carSpec(race.carId).paint,track.terrain,&race);
+  scene.draw();
 
   c().fillRect(0,0,240,18,Dark);
   char time[20];
@@ -328,7 +591,7 @@ bool render(uint32_t now) {
     TFTUI::small(6,5,time,DriverColor[match.room.local]);
     timeText(time,local->finishMs ? local->finishMs : match.race.clock);
   } else {
-    TFTUI::small(6,5,"RAIL YARD",Aqua);
+    TFTUI::small(6,5,terrainName(track.terrain),carSpec(race.carId).paint);
     timeText(time,trial.elapsed);
   }
   TFTUI::small(94,5,time,White);
@@ -371,7 +634,7 @@ bool render(uint32_t now) {
   if(paused || trial.finished) {
     c().fillRoundRect(32,37,176,70,6,Dark);
     c().drawRoundRect(32,37,176,70,6,Aqua);
-    TFTUI::center(56,paused?"PAUSED":bestLap?"NEW BEST":"LAP COMPLETE",Gold,&FreeSansBold9pt7b);
+    TFTUI::center(56,paused?"PAUSED":newRecord?"NEW BEST":"LAP COMPLETE",Gold,&FreeSansBold9pt7b);
     timeText(time,trial.elapsed);
     TFTUI::center(76,time,White);
     if (paused) {

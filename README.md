@@ -1,7 +1,10 @@
 # MiniConsole
 
-**Latest firmware: v4.8.8.** [Open the USB web installer](https://albash0.github.io/MiniConsole/).
-Open **System → Wireless** to choose a channel, try Long Range mode, or compare RSSI and packet loss in Link Test. Switchback Sprint on TFT includes solo Time Trial and two-lap races for 2–5 consoles with drafting and rematches.
+**Latest firmware: v4.9.3.** [Open the USB web installer](https://albash0.github.io/MiniConsole/).
+Switchback Sprint on TFT adds redesigned Cliff Road and Floodway Time Trials,
+four cars with different handling, and a more demanding Endless mode.
+Wireless races support 2–5 consoles, drafting, and rematches. Open **System → Wireless**
+to set the channel, try Long Range mode, or compare RSSI and packet loss in Link Test.
 
 Includes the expanded trail game, refreshed card interface and 2–5-player card
 multiplayer. Pocket Partners and the card game now share the Crown/Caboose-derived

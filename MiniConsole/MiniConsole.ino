@@ -49,7 +49,7 @@ static_assert(BattleRadio::MAX_PACKET>=240,"Shared room packets fit the radio qu
 #endif
 
 constexpr int OLED_SDA = 9, OLED_SCL = 8;
-constexpr char FIRMWARE_VERSION[] = "v4.8.8";
+constexpr char FIRMWARE_VERSION[] = "v4.9.3";
 enum SystemItem : uint8_t {
   SYSTEM_SETTINGS, SYSTEM_CONTROLS, SYSTEM_BUTTON_TEST, SYSTEM_WIRELESS, SYSTEM_LIGHTS, SYSTEM_ITEM_COUNT
 };

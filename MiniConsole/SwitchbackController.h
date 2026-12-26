@@ -1,8 +1,22 @@
 #pragma once
 #include "SwitchbackLink.h"
+#include "SwitchbackEndless.h"
 
 namespace SwitchbackApp {
 constexpr char RecordKey[] = "railBest";
+constexpr char DistanceKey[] = "railEndless";
+constexpr char CarKey[] = "sprintCar";
+// Revised solo circuits have their own records. The earlier times remain in flash.
+constexpr const char *CourseRecords[][Switchback::CourseCount] = {
+  {RecordKey, "cliffBest2", "floodBest2"},
+  {"railVector", "cliffVector2", "floodVector2"},
+  {"railRocket", "cliffRocket2", "floodRocket2"},
+  {"railRally", "cliffRally2", "floodRally2"},
+};
+constexpr const char *DistanceRecords[] = {DistanceKey, "endVector", "endRocket", "endRally"};
+static_assert(sizeof(CourseRecords) / sizeof(*CourseRecords) == Switchback::CarCount &&
+              sizeof(DistanceRecords) / sizeof(*DistanceRecords) == Switchback::CarCount,
+              "Each car has separate lap and distance records");
 struct RaceAudio {
   uint32_t boostMs=0, bumpMs=0, skidAt=0;
   uint8_t laps=0, charges=1;
@@ -23,26 +37,58 @@ struct RaceAudio {
   }
 };
 
-enum Mode : uint8_t { Solo, Host, Join, ModeCount };
-enum Page : uint8_t { Choose, TimeTrial, Wireless };
+enum Mode : uint8_t { Solo, Endless, Host, Join, Garage, ModeCount };
+enum Page : uint8_t { Choose, TimeTrial, Endurance, Wireless, GaragePage };
 Mode selected = Solo;
+Switchback::CourseId selectedCourse = Switchback::CourseId::RailYard;
+Switchback::CarId selectedCar = Switchback::CarId::Classic, pendingCar = Switchback::CarId::Classic;
+bool garageError = false;
 Page page = Choose;
 
 Switchback::Trial trial;
+Switchback::EndlessRun endless;
 Switchback::RaceSession match;
 RaceAudio audio;
-uint32_t clockAt = 0, record = 0, sentAt = 0, leavingAt = 0;
-bool paused = false, queuedBoost = false, bestLap = false, radioError = false;
+uint32_t clockAt = 0, record = 0, distanceRecord = 0, checkpointAt = 0, sentAt = 0, leavingAt = 0;
+bool paused = false, queuedBoost = false, newRecord = false, radioError = false;
+
+inline void loadRecords() {
+  const auto car = uint8_t(selectedCar);
+  record = storageReady ? prefs.getUInt(CourseRecords[car][uint8_t(selectedCourse)], 0) : 0;
+  distanceRecord = storageReady ? prefs.getUInt(DistanceRecords[car], 0) : 0;
+}
+
+inline void garage() {
+  if (buttons[B].pressed) { page = Choose; return; }
+  const int adjust = int(buttons[RIGHT].pressed || buttons[DOWN].pressed) -
+                     int(buttons[LEFT].pressed || buttons[UP].pressed);
+  if (adjust) {
+    pendingCar = Switchback::CarId((uint8_t(pendingCar) + Switchback::CarCount + adjust) % Switchback::CarCount);
+    garageError = false;
+  }
+  if (!buttons[A].pressed) return;
+  garageError = storageReady && pendingCar != selectedCar &&
+    prefs.putUChar(CarKey, uint8_t(pendingCar)) != sizeof(uint8_t);
+  if (garageError) return;
+  selectedCar = pendingCar;
+  loadRecords();
+  page = Choose;
+}
 
 inline void restart(uint32_t now) {
-  trial = Switchback::Trial{};
-  audio=RaceAudio{};
-  paused = queuedBoost = bestLap = false;
-  clockAt = now;
+  if (page == Endurance) endless.reset(esp_random(), selectedCar);
+  else trial.reset(selectedCourse, selectedCar, Switchback::Layout::TimeTrial);
+  audio = RaceAudio{};
+  paused = queuedBoost = newRecord = false;
+  checkpointAt = clockAt = now;
 }
 
 inline void open(uint32_t now) {
-  record = storageReady ? prefs.getUInt(RecordKey, 0) : 0;
+  if (storageReady) {
+    const uint8_t stored = prefs.getUChar(CarKey, 0);
+    selectedCar = stored < Switchback::CarCount ? Switchback::CarId(stored) : Switchback::CarId::Classic;
+  }
+  loadRecords();
   page = Choose;
   radioError = false;
   restart(now);
@@ -51,24 +97,43 @@ inline void open(uint32_t now) {
 
 inline void choose(uint32_t now) {
   if (buttons[B].pressed) { changeScreen(HOME); return; }
-  const int step = int(buttons[DOWN].pressed || buttons[RIGHT].pressed) -
-                   int(buttons[UP].pressed || buttons[LEFT].pressed);
+  const int step = int(buttons[DOWN].pressed) - int(buttons[UP].pressed);
   if (step) {
     selected = Mode((selected + ModeCount + step) % ModeCount);
     radioError = false;
   }
+  if (selected == Solo || selected == Host) {
+    const int adjust = int(buttons[RIGHT].pressed) - int(buttons[LEFT].pressed);
+    if (adjust) {
+      selectedCourse = Switchback::CourseId((uint8_t(selectedCourse) + Switchback::CourseCount + adjust) % Switchback::CourseCount);
+      loadRecords();
+      radioError = false;
+    }
+  }
   if (!buttons[A].pressed) return;
-  if (selected == Solo) { page = TimeTrial; restart(now); return; }
+  if (selected == Garage) {
+    pendingCar = selectedCar;
+    garageError = false;
+    page = GaragePage;
+    return;
+  }
+  if (selected == Solo || selected == Endless) {
+    page = selected == Solo ? TimeTrial : Endurance;
+    restart(now);
+    return;
+  }
   if (!BattleRadio::begin(Switchback::RacePacketSize)) { radioError = true; return; }
-  match.open(selected == Host, esp_random(), consoleName, now);
+  match.open(selected == Host, esp_random(), consoleName, now, selectedCourse, selectedCar);
   sentAt = now - 150;
   page = Wireless;
 }
 
 inline void solo(uint32_t now) {
-  if (paused || trial.finished) {
+  const bool survival = page == Endurance;
+  Switchback::Trial &car = survival ? endless.car : trial;
+  if (paused || car.finished) {
     if (buttons[B].pressed) page = Choose;
-    else if (trial.finished && buttons[A].pressed) restart(now);
+    else if (car.finished && buttons[A].pressed) restart(now);
     else if (paused && buttons[UP].pressed) restart(now);
     else if (paused && (buttons[A].pressed || buttons[DOWN].pressed)) {
       paused = false;
@@ -88,14 +153,30 @@ inline void solo(uint32_t now) {
   const int steer = int(buttons[RIGHT].held) - int(buttons[LEFT].held);
   while (now - clockAt >= Switchback::RaceTickMs) {
     clockAt += Switchback::RaceTickMs;
-    trial.step({steer,buttons[A].held,queuedBoost,buttons[B].held},Switchback::RaceTickMs);
-    audio.update(trial,now);
+    const Switchback::Input input{steer, buttons[A].held, queuedBoost, buttons[B].held};
     queuedBoost = false;
-    if (!trial.finished) continue;
-    bestLap = trial.elapsed && (!record || trial.elapsed < record);
-    if (bestLap) {
-      record = trial.elapsed;
-      if (storageReady) prefs.putUInt(RecordKey, record);
+    if (survival) endless.step(input, Switchback::RaceTickMs);
+    else trial.step(input, Switchback::RaceTickMs);
+
+    if (survival && car.finished) playSound(Sound::GameOver, now);
+    else audio.update(car, now);
+    if (survival && endless.gatePassed) {
+      checkpointAt = now;
+      playSound(Sound::Target, now);
+    }
+    if (!car.finished) continue;
+    if (survival) {
+      newRecord = endless.metres() > distanceRecord;
+      if (newRecord) {
+        distanceRecord = endless.metres();
+        if (storageReady) prefs.putUInt(DistanceRecords[uint8_t(car.carId)], distanceRecord);
+      }
+    } else {
+      newRecord = trial.elapsed && (!record || trial.elapsed < record);
+      if (newRecord) {
+        record = trial.elapsed;
+        if (storageReady) prefs.putUInt(CourseRecords[uint8_t(car.carId)][uint8_t(trial.courseId)], record);
+      }
     }
     return;
   }
@@ -181,7 +262,8 @@ inline void wireless(uint32_t now) {
 
 inline void handle(uint32_t now) {
   if (page==Choose) choose(now);
-  else if (page==TimeTrial) solo(now);
+  else if (page==GaragePage) garage();
+  else if (page==TimeTrial || page==Endurance) solo(now);
   else wireless(now);
 }
 } // namespace SwitchbackApp
