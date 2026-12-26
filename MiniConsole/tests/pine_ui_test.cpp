@@ -145,6 +145,7 @@ int main() {
   press(B, 600);
   reboot();
   assert(screen == HOME && checkpointAvailable);
+  menuItem = nextVisibleGame(PINE_DIVIDE, 1);
   press(LEFT, 650);
   press(A, 700);
   assert(screen == NEW_READY);
