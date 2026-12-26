@@ -7,6 +7,16 @@ last settings row; scroll down to reach it. A or Left/Right toggles it. It
 persists between power cycles, applies immediately and is loaded before any
 sound can play. Sound defaults to on when no preference has been saved.
 
+**System → Settings → Auto sleep** sets the inactivity timer to Off or 1, 2, 5,
+10, 15, 30, or 60 minutes. The default is 5 minutes. The console turns off the
+screen and lights and enters deep sleep. Press A to wake it. A solo game with
+checkpoint support offers Resume after wake. Other games boot to the library,
+and Game Boy cartridges keep their normal in-game saves.
+
+Wireless sessions, decorative lighting, ROM uploads, and open USB serial
+sessions keep the console awake. Wake the console before starting a USB
+firmware update if it has already gone to sleep.
+
 **System → Wireless** sets the multiplayer channel (1, 6, or 11) and radio mode.
 The default is channel 6 in Standard mode. Use the same settings on each console.
 Open **Link Test** on two consoles to compare received signal and recent packet loss.

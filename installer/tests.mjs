@@ -64,7 +64,7 @@ test("updates use compatible layout and leave other partitions alone", async () 
 });
 
 test("v4.7 game IDs, retired-preset migration and wireless entries", () => {
-  assert.equal(catalog.firmwareVersion,"v4.9.3");
+  assert.equal(catalog.firmwareVersion,"v4.9.4");
   assert.equal(Object.keys(catalog.bundles).length,2);
   assert.deepEqual(cleanPreset({title:"Old",games:["doom","crown"]}).games,["snes","partners"]);
   assert.throws(() => cleanPreset({title:"OLED",display:"oled",games:["snes","game-boy"]}));
@@ -95,7 +95,7 @@ test("Switchback Sprint is selectable on TFT only", async () => {
 
 
 test("archived versions prepare the selected TFT or OLED image for update and first install", async () => {
-  assert.deepEqual(Object.keys(catalog.archives), ["v4.8.8", "v4.8.2", "v4.8", "v4.7.2", "v4.7.1", "v4.7"]);
+  assert.deepEqual(Object.keys(catalog.archives), ["v4.9.3", "v4.8.8", "v4.8.2", "v4.8", "v4.7.2", "v4.7.1", "v4.7"]);
   const load = (ref) => readFile(new URL(ref.path, dist)).then((bytes) => new Uint8Array(bytes));
   for (const [version, builds] of Object.entries(catalog.archives)) {
     assert.deepEqual(Object.keys(builds), ["tft-full", "oled-full"]);

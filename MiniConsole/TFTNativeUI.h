@@ -180,16 +180,17 @@ void systemMenu() {
   footer("A: OPEN        B: LIBRARY");
 }
 void settings() {
-  heading(soundSaveFailed||musicSaveFailed||gameThemeSaveFailed||(goingOut&&goalSaveFailed)?"SAVE FAILED":"SETTINGS");
+  heading(soundSaveFailed||musicSaveFailed||gameThemeSaveFailed||AutoSleepApp::saveFailed||(goingOut&&goalSaveFailed)?"SAVE FAILED":"SETTINGS");
   uint8_t count=settingsCount();if(settingItem>=count)settingItem=0;
   if(settingsTop>settingItem)settingsTop=settingItem;
   if(settingItem>=settingsTop+4)settingsTop=settingItem-3;
   if(settingsTop>count-4)settingsTop=count-4;
   for(uint8_t i=settingsTop;i<count&&i<settingsTop+4;++i) {
-    const char *label;const char *value;char goal[8];snprintf(goal,sizeof(goal),"%u",drinkGoal);
+    const char *label;const char *value;char goal[8],sleepLabel[8];snprintf(goal,sizeof(goal),"%u",drinkGoal);
     if(i==0){label="Speed";value=SPEED_NAMES[speed];}
     else if(i==1){label="Walls";value=wrapEdges?"Wrap":"Solid";}
     else if(i==2){label="Flip screen";value=flipped?"On":"Off";}
+    else if(i==autoSleepSettingItem()){label="Auto sleep";value=AutoSleepApp::value(sleepLabel);}
     else if(i==consoleNameSettingItem()){label="Console name";value=consoleName;}
     else if(i==gameThemeSettingItem()){label="Match system theme";value=matchGameTheme?"On":"Off";}
     else if(i==musicSettingItem()){label="Music";value=musicEnabled?"On":"Off";}

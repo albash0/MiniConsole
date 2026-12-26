@@ -1,6 +1,7 @@
 # MiniConsole
 
-**Latest firmware: v4.9.3.** [Open the USB web installer](https://albash0.github.io/MiniConsole/).
+**Latest firmware: v4.9.4.** Set the inactivity timer in **System → Settings → Auto sleep**.
+Press A to wake the console. [Open the USB web installer](https://albash0.github.io/MiniConsole/).
 Switchback Sprint on TFT adds redesigned Cliff Road and Floodway Time Trials,
 four cars with different handling, and a more demanding Endless mode.
 Wireless races support 2–5 consoles, drafting, and rematches. Open **System → Wireless**

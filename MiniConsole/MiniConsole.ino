@@ -49,7 +49,7 @@ static_assert(BattleRadio::MAX_PACKET>=240,"Shared room packets fit the radio qu
 #endif
 
 constexpr int OLED_SDA = 9, OLED_SCL = 8;
-constexpr char FIRMWARE_VERSION[] = "v4.9.3";
+constexpr char FIRMWARE_VERSION[] = "v4.9.4";
 enum SystemItem : uint8_t {
   SYSTEM_SETTINGS, SYSTEM_CONTROLS, SYSTEM_BUTTON_TEST, SYSTEM_WIRELESS, SYSTEM_LIGHTS, SYSTEM_ITEM_COUNT
 };
@@ -65,6 +65,7 @@ struct Button {
   uint32_t changedAt = 0, heldAt = 0, repeatAt = 0;
 };
 Button buttons[KEY_COUNT];
+bool wakeButtonsPending = false;
 #ifdef MINICONSOLE_TFT114
 ConsoleTFT114 oled;
 #else
@@ -334,7 +335,7 @@ uint16_t snakeInterval() {
 bool portraitScreen() { return (screen >= BLOCKS_READY && screen <= BLOCKS_OVER)||screen==BATTLE_LOBBY; }
 
 uint8_t settingsCount() {
-  uint8_t count = goingOut ? 7 : 6;
+  uint8_t count = goingOut ? 8 : 7;
 #ifdef MINICONSOLE_TFT114
   count += 2;
 #endif
@@ -350,6 +351,7 @@ int8_t gameThemeSettingItem() {
 int8_t consoleNameSettingItem() {
   return settingsCount() - (gameThemeSettingItem() < 0 ? 3 : 4);
 }
+uint8_t autoSleepSettingItem() { return consoleNameSettingItem() - 1; }
 uint8_t musicSettingItem() { return settingsCount()-2; }
 uint8_t muteSettingItem() { return settingsCount()-1; }
 
@@ -524,6 +526,10 @@ void handleDrinkCounter(uint32_t now) {
 bool snesProbeRequested = false;
 #endif
 void pollButtons(uint32_t now) {
+  if (wakeButtonsPending) {
+    for (uint8_t pin : BUTTON_PINS) if (digitalRead(pin) == LOW) return;
+    wakeButtonsPending = false;
+  }
 #if defined(MINICONSOLE_USB_BENCH) && !defined(MINICONSOLE_HOST_TEST)
   static uint32_t injectedUntil[KEY_COUNT];
   if (screen != DOOM_RUNNING) {
@@ -1073,6 +1079,7 @@ void handleMotorwaysInput(uint32_t now) {
 
 #include "PineController.h"
 #include "WirelessController.h"
+#include "AutoSleep.h"
 
 void handleInput(uint32_t now) {
 #ifdef MINICONSOLE_TFT114
@@ -1212,6 +1219,9 @@ void handleInput(uint32_t now) {
     }
     int change = buttons[LEFT].pressed ? -1 : (buttons[RIGHT].pressed || buttons[A].pressed ? 1 : 0);
     if (change) {
+      if(settingItem==autoSleepSettingItem()) {
+        AutoSleepApp::adjust(change,buttons[A].pressed,now);return;
+      }
       if(settingItem==gameThemeSettingItem()) {
         saveMatchGameTheme(gameThemeSaveFailed&&buttons[A].pressed?matchGameTheme:!matchGameTheme,now);return;
       }
@@ -2153,16 +2163,17 @@ void render(uint32_t now) {
       centerText(55, phase == Host ? "A:SEND  B:BACK" : phase == Stopping ? "WAITING..." : "B:TURN OFF");
     }
   } else if (screen == SETTINGS) {
-    heading(soundSaveFailed||musicSaveFailed||gameThemeSaveFailed||(goingOut&&goalSaveFailed)?"SAVE FAILED":"SETTINGS");
+    heading(soundSaveFailed||musicSaveFailed||gameThemeSaveFailed||AutoSleepApp::saveFailed||(goingOut&&goalSaveFailed)?"SAVE FAILED":"SETTINGS");
     uint8_t count=settingsCount();if(settingItem>=count)settingItem=0;
     if(settingsTop>settingItem)settingsTop=settingItem;
     if(settingItem>=settingsTop+4)settingsTop=settingItem-3;
     if(settingsTop>count-4)settingsTop=count-4;
     for(uint8_t i=settingsTop;i<count&&i<settingsTop+4;++i) {
-      char row[24];
+      char row[24], sleepLabel[8];
       if(i==0)snprintf(row,sizeof(row),"Speed: %s",SPEED_NAMES[speed]);
       else if(i==1)snprintf(row,sizeof(row),"Walls: %s",wrapEdges?"WRAP":"SOLID");
       else if(i==2)snprintf(row,sizeof(row),"Flip screen: %s",flipped?"ON":"OFF");
+      else if(i==autoSleepSettingItem())snprintf(row,sizeof(row),"Auto sleep: %s",AutoSleepApp::value(sleepLabel));
       else if(i==consoleNameSettingItem())snprintf(row,sizeof(row),"Name: %s",consoleName);
       else if(i==musicSettingItem())snprintf(row,sizeof(row),"Music: %s",musicEnabled?"ON":"OFF");
       else if(i==muteSettingItem())snprintf(row,sizeof(row),"Mute: %s",soundMuted?"ON":"OFF");
@@ -2289,6 +2300,9 @@ bool initializeDisplay() {
 }
 
 void setup() {
+  const auto reset = esp_reset_reason();
+  wakeButtonsPending = reset == ESP_RST_DEEPSLEEP;
+  if (wakeButtonsPending) AutoSleepApp::restorePins();
   Serial.begin(115200);
   if(piezoAttached)ledcDetach(PIEZO_PIN);
   piezoAttached=piezoFailed=false;pinMode(PIEZO_PIN,OUTPUT);digitalWrite(PIEZO_PIN,LOW);
@@ -2299,7 +2313,10 @@ void setup() {
 #ifndef MINICONSOLE_NO_DOOM
   doomSoundPaused=false;
 #endif
-  for (int i = 0; i < KEY_COUNT; ++i) pinMode(BUTTON_PINS[i], INPUT_PULLUP);
+  for (int i = 0; i < KEY_COUNT; ++i) {
+    buttons[i] = {};
+    pinMode(BUTTON_PINS[i], INPUT_PULLUP);
+  }
   storageReady = prefs.begin("miniconsole", false);
   loadWebPreset();
   const uint16_t savedGames = storageReady ? prefs.getUShort(WEB_GAMES_KEY, availableGames) : availableGames;
@@ -2349,12 +2366,12 @@ void setup() {
     if (drinkGoal > MAX_DRINK_GOAL) drinkGoal = 0;
   }
   screen = goingOut ? DRINK_COUNTER : HOME;
-  const bool powerOn = esp_reset_reason() == ESP_RST_POWERON;
+  const bool powerOn = reset == ESP_RST_POWERON;
   bootResumeGame = storageReady ? prefs.getUChar(BOOT_RESUME_KEY, NO_BOOT_RESUME) : NO_BOOT_RESUME;
   const uint8_t savedResumeGame = bootResumeGame;
   // Consume the boot prompt. Playing a resumed checkpoint arms it again.
   const bool consumedResume = rememberBootResume(NO_BOOT_RESUME);
-  if (loadCheckpoint() && consumedResume && powerOn && savedResumeGame == checkpoint.gameId &&
+  if (loadCheckpoint() && consumedResume && (powerOn || wakeButtonsPending) && savedResumeGame == checkpoint.gameId &&
       gameVisible(checkpointGame())) {
     menuItem = checkpointGame();
     screen = CONTINUE_PROMPT;
@@ -2387,6 +2404,7 @@ void setup() {
 #endif
   Serial.printf("Sound: %s (mute saved between boots)\n",soundMuted?"MUTED":"ON");
   Serial.printf("Music: %s (independent of sound effects)\n",musicEnabled?"ON":"OFF");
+  AutoSleepApp::load(millis());
 #ifdef MINICONSOLE_TFT114
   Serial.printf("Match game backgrounds to system theme: %s\n",matchGameTheme?"ON":"OFF");
 #endif
@@ -2480,12 +2498,14 @@ void loop() {
   sound.setMusic(musicEnabled&&screen==BLOCKS_PLAYING&&(!battleMode||!battle.frozen(millis())),now);
   sound.update(now);
   if (screen == DOOM_RUNNING) {
+    AutoSleepApp::lastActivity = now;
 #if !defined(MINICONSOLE_HOST_TEST) && !defined(MINICONSOLE_NO_DOOM)
     serviceDoomSound(now,DoomPort_paused());
 #endif
     delay(1);return;
   }
   pollButtons(now);
+  if (AutoSleepApp::service(now)) return;
   if (!buttons[A].held) suppressFire = false;
   serviceBattle(now);
   servicePartners(now);
