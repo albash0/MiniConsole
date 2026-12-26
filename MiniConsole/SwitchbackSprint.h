@@ -84,17 +84,19 @@ inline RoadHit roadAt(Point p, bool gateOpen) {
   return hit;
 }
 
+constexpr float TopSpeed = 178, BoostTopSpeed = 242;
+
 struct Input {
   int steer = 0;
-  bool gas = false, boost = false;
+  bool gas = false, boost = false, handbrake = false;
 };
 
 struct Trial {
   Point car = Start + Point{0, 5};
-  float heading = 0, camera = 0, speed = 0;
+  float heading = 0, camera = 0, speed = 0, travel = 0;
   uint32_t elapsed = 0, boostMs = 0, bumpMs = 0;
   uint8_t checkpoint = 0, charges = 1, laps = 0, goal = 1;
-  bool started = false, finished = false, shortcut = false, rewarded = false;
+  bool started = false, finished = false, shortcut = false, rewarded = false, drifting = false;
 
   void step(Input input, uint32_t ms = 16) {
     if (finished) return;
@@ -103,18 +105,38 @@ struct Trial {
       boostMs = 1250;
     }
     const float dt = ms * 0.001f;
-    const float topSpeed = boostMs ? 146 : 88;
-    if (input.gas || boostMs) speed += (boostMs ? 156 : 86) * dt;
-    else speed -= (27 + speed * 0.38f) * dt;
-    speed = clamp(speed, 0, topSpeed);
+    constexpr float MinDriftSpeed = 27;
+    if (input.handbrake) {
+      // Keep the straight-line brake strong and carry speed while sliding.
+      const bool driftBraking = speed > MinDriftSpeed && (input.steer != 0 || drifting);
+      const float driftDrag = input.gas ? 14 + speed * 0.16f : 34 + speed * 0.28f;
+      speed -= (driftBraking ? driftDrag : 57 + speed * 0.48f) * dt;
+    } else if (boostMs) speed += 225 * dt;
+    else if (!input.gas) speed -= (48 + speed * 0.58f) * dt;
+    else if (speed > TopSpeed) speed = clamp(speed - 155 * dt, TopSpeed, BoostTopSpeed);
+    else speed = clamp(speed + 158 * dt, 0, TopSpeed);
+    // Carry the excess speed out of a boost, then bleed back to normal pace.
+    speed = clamp(speed, 0, BoostTopSpeed);
+
     if (speed > 1) {
-      const float grip = clamp(speed / 35, 0.28f, 1.0f);
-      heading = angle(heading + input.steer * (input.gas ? 1.95f : 2.60f) * grip * dt);
+      const float grip = clamp(speed / 36, 0.32f, 1.0f);
+      const float turnRate = input.handbrake ? 2.00f : input.gas ? 1.20f : 1.52f;
+      heading = angle(heading + input.steer * turnRate * grip * dt);
     }
-    camera = angle(camera + angle(heading - camera) * clamp(dt * 12, 0, 1));
+    // Limit how quickly the tires can change the direction of travel. The
+    // same grip produces less correction at speed, especially with B held.
+    const bool sliding = input.handbrake && speed > MinDriftSpeed;
+    const float speedFraction = clamp(speed / TopSpeed, 0, 1);
+    const float traction = sliding ? 3.7f : 21.0f - 12.5f * speedFraction;
+    const float maxCorrection = (sliding ? 220.0f : 480.0f) * dt / (speed > 36 ? speed : 36);
+    const float correction = angle(heading - travel) * clamp(dt * traction, 0, 1);
+    travel = angle(travel + clamp(correction, -maxCorrection, maxCorrection));
+    drifting = sliding && std::fabs(angle(heading - travel)) > 0.09f;
+    const float chaseTarget = angle(travel + 0.35f * angle(heading - travel));
+    camera = angle(camera + angle(chaseTarget - camera) * clamp(dt * 12, 0, 1));
 
     Point from = car;
-    Point next = car + forward(heading) * (speed * dt);
+    Point next = car + forward(travel) * (speed * dt);
     // A charge opens the entry for this pass, even when the boost ends inside.
     if (!shortcut && checkpoint == 1 && boostMs && BoostGate.crossed(from, next))
       shortcut = true;

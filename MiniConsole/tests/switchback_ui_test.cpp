@@ -16,20 +16,37 @@ int main() {
   buttons[A]=Button{};
   assert(SwitchbackApp::page==SwitchbackApp::TimeTrial);
   render(2);
+  // Projecting the middle of a rail and the finish stripe must agree with
+  // projecting their endpoints at any steering angle.
+  for (float heading : {-2.4f,-0.68f,0.25f,1.5f,2.9f}) {
+    Switchback::Trial pose;
+    pose.car={142,534};pose.camera=heading;
+    const SwitchbackUI::Camera camera(pose);
+    const auto a=camera.project({42,115}), b=camera.project({42,715}), midpoint=camera.project({42,415});
+    assert(std::abs(2*midpoint.x-a.x-b.x)<=2 && std::abs(2*midpoint.y-a.y-b.y)<=2);
+    const auto c=camera.project({116,540}), d=camera.project({164,540}), center=camera.project({140,540});
+    assert(std::abs(2*center.x-c.x-d.x)<=2 && std::abs(2*center.y-c.y-d.y)<=2);
+  }
   assert(oled.nativeCanvas().getPixel(0,0)==SwitchbackUI::Dark);
 
   buttons[A].held=true;
   for(uint32_t now=18;now<900;now+=16) handleInput(now);
   assert(SwitchbackApp::trial.started);
   buttons[UP].pressed=true;
+  sound.update(900);
   handleInput(900);
   buttons[UP]=Button{};
+  assert(SwitchbackApp::trial.boostMs && SwitchbackApp::trial.charges==0);
+  assert(sound.current()==Sound::RaceBoost);
+  buttons[DOWN].pressed=true;
+  handleInput(920);
+  buttons[DOWN]=Button{};
   auto elapsed=SwitchbackApp::trial.elapsed;
   handleInput(1250);
   assert(SwitchbackApp::paused && SwitchbackApp::trial.elapsed==elapsed);
-  buttons[DOWN].pressed=true;
+  buttons[UP].pressed=true;
   handleInput(1260);
-  buttons[DOWN]=Button{};
+  buttons[UP]=Button{};
   assert(!SwitchbackApp::paused && !SwitchbackApp::trial.started);
 
   auto &trial=SwitchbackApp::trial;
@@ -48,9 +65,9 @@ int main() {
   handleInput(1300);
   assert(SwitchbackApp::record==25516 && !trial.finished);
   buttons[A]=Button{};
-  buttons[UP].pressed=true;
+  buttons[DOWN].pressed=true;
   handleInput(1310);
-  buttons[UP]=Button{};
+  buttons[DOWN]=Button{};
   buttons[B].pressed=true;
   handleInput(1320);
   buttons[B]=Button{};
@@ -86,6 +103,15 @@ int main() {
   handleInput(4400);
   assert(host.room.phase==ConsoleRoom::Playing);
   render(4400);
+  buttons[DOWN].pressed=true;
+  handleInput(4405);
+  buttons[DOWN]=Button{};
+  assert(host.race.paused);
+  render(4405);
+  buttons[DOWN].pressed=true;
+  handleInput(4410);
+  buttons[DOWN]=Button{};
+  assert(!host.race.paused);
 
   host.race.clock=60000;
   host.race.done=true;
@@ -110,5 +136,5 @@ int main() {
   handleInput(4860);
   assert(SwitchbackApp::page==SwitchbackApp::Choose && !BattleRadio::running);
   assert(prefs.getUInt(SwitchbackApp::RecordKey,0)==25516);
-  std::puts("Switchback UI: mode picker, solo lap and saved record, wireless lobby, results, rematch and radio shutdown passed.");
+  std::puts("Switchback UI: affine rail/line projection, boost and SFX, solo lap and record, wireless lobby, shared pause, rematch and radio shutdown passed.");
 }

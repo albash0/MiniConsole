@@ -60,7 +60,7 @@ struct Network {
 
 static void placeAtLine(Driver &driver) {
   driver.car.car={140,540.2f};
-  driver.car.heading=0;
+  driver.car.heading=driver.car.travel=0;
   driver.car.speed=80;
   driver.car.checkpoint=3;
 }
@@ -89,6 +89,26 @@ int main() {
     network.ticks(9,-1,true);
     assert(host.race.players[n-1].car.boostMs && host.race.players[n-1].car.charges==0);
     assert(guest.race.players[n-1].car.charges==0);
+    auto &fastCar=host.race.players[n-1].car;
+    fastCar.speed=BoostTopSpeed;
+    fastCar.boostMs=16;
+    fastCar.car={140,430};
+    fastCar.heading=fastCar.travel=0;
+    uint8_t fastPacket[RacePacketSize];
+    host.write(fastPacket);
+    assert(guest.receive(MAC[0],fastPacket,sizeof(fastPacket),network.now));
+    assert(guest.race.players[n-1].car.speed==BoostTopSpeed);
+    guest.controls[n-1].held|=8;
+    ++guest.controls[n-1].pause;
+    network.ticks(9,-1,true);
+    assert(host.race.paused && guest.race.paused);
+    const auto pausedClock=host.race.clock;
+    network.ticks(7);
+    assert(host.race.paused && host.race.clock==pausedClock);
+    ++guest.controls[n-1].pause;
+    guest.controls[n-1].held&=~8;
+    network.ticks(9,-1,true);
+    assert(!host.race.paused && !guest.race.paused && host.race.clock>pausedClock);
     network.ticks(31,1);
     auto frozen=host.race.clock;
     network.ticks(7,1);

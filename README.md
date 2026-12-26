@@ -1,7 +1,7 @@
 # MiniConsole
 
-**Latest firmware: v4.8.2.** [Open the USB web installer](https://albash0.github.io/MiniConsole/).
-Switchback Sprint on TFT adds two-lap races for 2–5 consoles over ESP-NOW, drafting for boost, and one-button rematches. Solo Time Trial remains available.
+**Latest firmware: v4.8.8.** [Open the USB web installer](https://albash0.github.io/MiniConsole/).
+Open **System → Wireless** to choose a channel, try Long Range mode, or compare RSSI and packet loss in Link Test. Switchback Sprint on TFT includes solo Time Trial and two-lap races for 2–5 consoles with drafting and rematches.
 
 Includes the expanded trail game, refreshed card interface and 2–5-player card
 multiplayer. Pocket Partners and the card game now share the Crown/Caboose-derived

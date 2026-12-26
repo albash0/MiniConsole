@@ -10,12 +10,16 @@ constexpr uint16_t Dark = 0x1084, White = 0xF7BE, Gold = 0xFE27, Aqua = 0x5F5D;
 
 struct Camera {
   Point position, ahead, across;
-  explicit Camera(const Trial &race) : position(race.car), ahead(forward(race.camera)), across(side(ahead)) {}
+  float anchorY;
+  explicit Camera(const Trial &race) : position(race.car), ahead(forward(race.camera)),
+      across(side(ahead)), anchorY(103 + 8 * clamp(race.speed / TopSpeed, 0, 1)) {}
   Pixel project(Point p, float height = 0) const {
     Point offset = p - position;
-    float depth = dot(offset, ahead);
-    float scale = clamp(1.13f - depth * 0.0018f, 0.64f, 1.26f);
-    return {int16_t(120 + dot(offset, across) * scale), int16_t(103 - depth * 0.64f - height * scale)};
+    // Every mark on the ground uses the same tilt and scale. Straight rails
+    // stay straight and their ties meet them at any steering angle.
+    const float x = 120 + dot(offset, across) * 1.10f;
+    const float y = anchorY - dot(offset, ahead) * 0.64f - height * 1.10f;
+    return {int16_t(std::lround(x)), int16_t(std::lround(y))};
   }
 };
 
@@ -144,26 +148,41 @@ void gate(const Camera &cam, bool open) {
   }
 }
 
-void car(const Trial &race, uint16_t paint) {
-  constexpr int x=120,y=103;
-  if(race.boostMs) {
-    for(int i=0;i<3;++i) {
-      int extent=3+int((race.elapsed/16+i*4)%7);
-      c().drawFastVLine(x-3+i*3,y+7,extent,i==1?Gold:0xFD44);
+void car(const Camera &cam, const Trial &race, uint16_t paint) {
+  const Point facing=forward(race.heading);
+  const Point sideways=side(facing);
+  auto project=[&](float x,float y,float z=0) {
+    return cam.project(race.car+sideways*x+facing*y,z);
+  };
+  auto body=[&](float x1,float y1,float x2,float y2,float z,uint16_t ink) {
+    quad(project(x1,y1,z),project(x2,y1,z),project(x2,y2,z),project(x1,y2,z),ink);
+  };
+  if(race.drifting) {
+    const Point rear=race.car-facing*9;
+    const Point behind=forward(race.travel)*8;
+    for(int tire : {-1,1}) {
+      Point wheel=rear+sideways*(tire*5);
+      line(cam.project(wheel),cam.project(wheel-behind),Dark);
+      Pixel dust=cam.project(wheel-behind*1.2f,1);
+      c().drawPixel(dust.x,dust.y,Edge);
     }
   }
-  c().fillRoundRect(x-6,y-8,14,18,3,Dark);
-  c().fillRect(x-7,y-5,2,4,0);
-  c().fillRect(x+6,y-5,2,4,0);
-  c().fillRect(x-7,y+4,2,4,0);
-  c().fillRect(x+6,y+4,2,4,0);
-  c().fillRoundRect(x-6,y-9,13,17,3,Dark);
-  c().fillRoundRect(x-4,y-7,9,11,2,paint);
-  c().drawFastHLine(x-3,y-5,7,Dark);
-  c().drawFastHLine(x-3,y+1,7,0x1B75);
-  c().fillRect(x-5,y+5,3,2,0xFA49);
-  c().fillRect(x+3,y+5,3,2,0xFA49);
-  if(race.bumpMs > 90) c().drawFastHLine(x-12,y+3,4,Gold);
+  if(race.boostMs) {
+    for(int i=-1;i<=1;++i) {
+      float length=4+int((race.elapsed/16+i+4)%6);
+      line(project(i*3,-10,2),project(i*3,-10-length,1),i==0?Gold:0xFD44);
+    }
+  }
+  body(-6,-10,6,10,0,Dark);
+  body(-7,-7,-5,7,2,0);
+  body(5,-7,7,7,2,0);
+  body(-5,-9,5,10,3,0x25BA);
+  body(-4,-6,4,8,5,paint);
+  line(project(-3,5,5),project(3,5,5),Dark);
+  line(project(-3,-4,5),project(3,-4,5),Dark);
+  body(-5,-9,-2,-7,3,0xFA49);
+  body(2,-9,5,-7,3,0xFA49);
+  if(race.bumpMs>90) line(project(-7,-3),project(-11,-5),Gold);
 }
 
 void timeText(char (&label)[20], uint32_t ms) {
@@ -300,7 +319,7 @@ bool render(uint32_t now) {
   }
   for(int i=0;i<count;++i) container(cam,Containers[order[i]]);
   if (online) drawRivals(cam,match,now);
-  car(race, online ? DriverColor[match.room.local] : Aqua);
+  car(cam,race,online?DriverColor[match.room.local]:Aqua);
 
   c().fillRect(0,0,240,18,Dark);
   char time[20];
@@ -327,24 +346,27 @@ bool render(uint32_t now) {
     } else if (local->place) {
       snprintf(time,sizeof(time),"FINISHED %u/%u",local->place,match.room.players());
       TFTUI::small(6,126,time,Gold);
-    } else TFTUI::small(6,126,"B:BOOST",White);
-    TFTUI::small(157,126,"HOLD UP:EXIT",White);
-    if (local->place || match.room.stalled(now)) {
+    } else TFTUI::small(6,126,"UP:BOOST B:BRAKE",White);
+    TFTUI::small(183,126,"DN:PAUSE",White);
+    if (local->place || match.room.stalled(now) || match.race.paused) {
+      const bool waitingForLink=match.room.stalled(now);
+      const char *title=waitingForLink?"RECONNECTING":match.race.paused?"RACE PAUSED":"FINISHED";
+      const char *help=waitingForLink?"Race paused for the group":
+        match.race.paused?"DOWN: RESUME   B: LEAVE":"Waiting for the other cars";
       c().fillRoundRect(35,40,170,54,6,Dark);
       c().drawRoundRect(35,40,170,54,6,Gold);
-      TFTUI::center(59,match.room.stalled(now)?"RECONNECTING":"FINISHED",Gold,&FreeSansBold9pt7b);
-      TFTUI::center(76,match.room.stalled(now)?"Race paused for the group":"Waiting for the other cars",White,nullptr);
+      TFTUI::center(59,title,Gold,&FreeSansBold9pt7b);
+      TFTUI::center(76,help,White,nullptr);
     }
     return true;
   }
   if(!trial.started) {
-    TFTUI::small(6,126,"L/R:STEER  A:GAS  B:BOOST",White);
-    TFTUI::small(180,126,"UP:PAUSE",White);
+    TFTUI::small(6,126,"A:GAS  B:BRAKE  UP:BOOST  DN:PAUSE",White);
   } else {
     timeText(time,record);
     TFTUI::small(6,126,record?"BEST":"NO BEST YET",Aqua);
     if(record) TFTUI::small(37,126,time,White);
-    TFTUI::small(121,126,"UP:PAUSE DN:RESTART",White);
+    TFTUI::small(86,126,"UP:BOOST B:BRAKE DN:PAUSE",White);
   }
   if(paused || trial.finished) {
     c().fillRoundRect(32,37,176,70,6,Dark);
@@ -352,7 +374,10 @@ bool render(uint32_t now) {
     TFTUI::center(56,paused?"PAUSED":bestLap?"NEW BEST":"LAP COMPLETE",Gold,&FreeSansBold9pt7b);
     timeText(time,trial.elapsed);
     TFTUI::center(76,time,White);
-    TFTUI::center(92,paused?"A: RESUME    B: LIBRARY":"A: RACE AGAIN    B: LIBRARY",White,nullptr);
+    if (paused) {
+      TFTUI::center(89,"A / DOWN: RESUME",White,nullptr);
+      TFTUI::center(99,"UP: RESTART   B: BACK",White,nullptr);
+    } else TFTUI::center(92,"A: RACE AGAIN    B: BACK",White,nullptr);
   }
   return true;
 }

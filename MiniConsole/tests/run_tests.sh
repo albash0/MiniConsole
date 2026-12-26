@@ -10,7 +10,7 @@ for test in snake blocks arcade suspend party doom_input theme snake_motion soun
   "$cxx" -std=c++17 -O1 -g -fsanitize=address,undefined "$sketch_dir/tests/${test}_test.cpp" -o "$test_build/$test"
   "$test_build/$test"
 done
-for test in ui suspend_ui going_out party_ui sound_ui music_ui motorways_ui motorways_tools motorways_diagonal block_battle_ui partners_ui salvage_ui pine_ui console_name_ui web_preset_ui; do
+for test in ui suspend_ui going_out party_ui sound_ui music_ui motorways_ui motorways_tools motorways_diagonal block_battle_ui partners_ui salvage_ui pine_ui console_name_ui web_preset_ui wireless_ui; do
 "$cxx" -std=c++17 -O1 -g -fsanitize=address,undefined -DARDUINO=10819 -DMINICONSOLE_HOST_TEST=1 $display_flags \
   -I"$sketch_dir/tests/host" -I"$sketch_dir/../libraries/Adafruit_GFX_Library" \
   -I"$sketch_dir/../libraries/DiablitoOLED/src" \

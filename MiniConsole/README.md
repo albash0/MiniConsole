@@ -7,6 +7,11 @@ last settings row; scroll down to reach it. A or Left/Right toggles it. It
 persists between power cycles, applies immediately and is loaded before any
 sound can play. Sound defaults to on when no preference has been saved.
 
+**System → Wireless** sets the multiplayer channel (1, 6, or 11) and radio mode.
+The default is channel 6 in Standard mode. Use the same settings on each console.
+Open **Link Test** on two consoles to compare received signal and recent packet loss.
+Long Range uses a slower radio rate and needs updated ESP32 firmware on both consoles.
+
 Open **System → Lights** to control the SuperMini’s onboard addressable LED
 on GPIO 48. Use Up/Down to select a row, Left/Right to change color or
 brightness, and A to toggle power. Press B to save and return. Lights default

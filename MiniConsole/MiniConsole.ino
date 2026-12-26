@@ -49,8 +49,10 @@ static_assert(BattleRadio::MAX_PACKET>=240,"Shared room packets fit the radio qu
 #endif
 
 constexpr int OLED_SDA = 9, OLED_SCL = 8;
-constexpr char FIRMWARE_VERSION[] = "v4.8.2";
-constexpr uint8_t SYSTEM_ITEM_COUNT = 4;
+constexpr char FIRMWARE_VERSION[] = "v4.8.8";
+enum SystemItem : uint8_t {
+  SYSTEM_SETTINGS, SYSTEM_CONTROLS, SYSTEM_BUTTON_TEST, SYSTEM_WIRELESS, SYSTEM_LIGHTS, SYSTEM_ITEM_COUNT
+};
 enum Key : uint8_t { A, B, UP, RIGHT, LEFT, DOWN, KEY_COUNT };
 #ifdef MINICONSOLE_TFT114
 constexpr uint8_t BUTTON_PINS[KEY_COUNT] = {2, 7, 10, 11, 12, 13};
@@ -138,6 +140,7 @@ enum Screen : uint8_t {
 #ifdef MINICONSOLE_TFT114
   , RACE_SCREEN
 #endif
+  , WIRELESS_LINK
 };
 Screen screen = HOME;
 uint8_t menuItem = 0, settingItem = 0, speed = 1, controlsPage = 0;
@@ -228,7 +231,28 @@ bool doomAssetsMissing = false, doomInputArmed = false;
 bool doomResumeRequested = false;
 volatile bool doomDumpRequested = false;
 
-constexpr uint8_t PIEZO_PIN = 4; // Verified passive piezo through the 220-ohm R1.
+#if defined(MINICONSOLE_TFT114) && defined(MINICONSOLE_BREAKOUT_P3)
+constexpr uint8_t PIEZO_PIN = 41;
+constexpr uint8_t BATTERY_SENSE_PIN = 4;
+uint16_t batteryMillivolts = 0;
+uint32_t nextBatteryReadAt = 0;
+
+void sampleBattery(uint32_t now) {
+  if (int32_t(now - nextBatteryReadAt) < 0) return;
+  nextBatteryReadAt = now + 1500;
+  uint32_t total = 0;
+  for (uint8_t sample = 0; sample < 8; ++sample) {
+    total += analogReadMilliVolts(BATTERY_SENSE_PIN);
+  }
+  // Divider ratio is 100 / (270 + 100). Reject disconnected inputs.
+  const uint16_t measured = (total * 37 + 40) / 80;
+  if (measured < 2700 || measured > 4400) batteryMillivolts = 0;
+  else if (!batteryMillivolts) batteryMillivolts = measured;
+  else batteryMillivolts = (3U * batteryMillivolts + measured + 2) / 4;
+}
+#else
+constexpr uint8_t PIEZO_PIN = 4;
+#endif
 using Sound = ConsoleSound::Effect;
 bool piezoAttached = false, piezoFailed = false;
 void writePiezo(uint16_t hz) {
@@ -1048,6 +1072,7 @@ void handleMotorwaysInput(uint32_t now) {
 #endif
 
 #include "PineController.h"
+#include "WirelessController.h"
 
 void handleInput(uint32_t now) {
 #ifdef MINICONSOLE_TFT114
@@ -1068,7 +1093,7 @@ void handleInput(uint32_t now) {
   if (menuItem == PINE_DIVIDE && PineController::handle(now)) return;
   if(menuItem==MOTORWAYS&&(screen==NEW_PLAYING||screen==NEW_PAUSED)){handleMotorwaysInput(now);return;}
   bool menuScreen=screen==HOME||screen==SYSTEM_MENU||screen==SETTINGS||screen==CONTROLS||
-    screen==PARTY_LIBRARY||screen==NEW_READY||screen==APPEARANCE||screen==COLOR_EDITOR;
+    screen==PARTY_LIBRARY||screen==NEW_READY||screen==APPEARANCE||screen==COLOR_EDITOR||screen==WIRELESS_LINK;
   if(menuScreen) {
     if(buttons[B].pressed)playSound(Sound::Back,now);
     else if(buttons[A].pressed&&screen!=HOME&&screen!=PARTY_LIBRARY)playSound(Sound::Confirm,now);
@@ -1159,11 +1184,16 @@ void handleInput(uint32_t now) {
     if (buttons[UP].pressed) systemItem = (systemItem + SYSTEM_ITEM_COUNT - 1) % SYSTEM_ITEM_COUNT;
     if (buttons[DOWN].pressed) systemItem = (systemItem + 1) % SYSTEM_ITEM_COUNT;
     if (buttons[A].pressed) {
-      if (systemItem == 0) changeScreen(SETTINGS);
-      if (systemItem == 1) { controlsPage = menuItem; changeScreen(CONTROLS); }
-      if (systemItem == 2) { changeScreen(BUTTON_TEST); testEnteredAt = now; }
-      if (systemItem == 3) ConsoleLight::open();
+      switch (systemItem) {
+        case SYSTEM_SETTINGS: changeScreen(SETTINGS); break;
+        case SYSTEM_CONTROLS: controlsPage = menuItem; changeScreen(CONTROLS); break;
+        case SYSTEM_BUTTON_TEST: changeScreen(BUTTON_TEST); testEnteredAt = now; break;
+        case SYSTEM_WIRELESS: WirelessApp::open(); break;
+        case SYSTEM_LIGHTS: ConsoleLight::open(); break;
+      }
     }
+  } else if (screen == WIRELESS_LINK) {
+    WirelessApp::handle(now);
   } else if (screen == SETTINGS) {
     if (buttons[B].pressed) { changeScreen(SYSTEM_MENU); return; }
     uint8_t count = settingsCount();
@@ -2071,9 +2101,33 @@ void render(uint32_t now) {
     drawContinuePrompt(now);
   } else if (screen == SYSTEM_MENU) {
     heading("SYSTEM");
-    const char *items[SYSTEM_ITEM_COUNT] = {"SETTINGS", "HOW TO PLAY", "BUTTON TEST", "LIGHTS"};
-    for (int i = 0; i < SYSTEM_ITEM_COUNT; ++i) drawRow(15 + i * 10, items[i], systemItem == i);
+    const char *items[SYSTEM_ITEM_COUNT] = {"SETTINGS", "HOW TO PLAY", "BUTTON TEST", "WIRELESS", "LIGHTS"};
+    for (int i = 0; i < SYSTEM_ITEM_COUNT; ++i) drawRow(13 + i * 9, items[i], systemItem == i);
     centerText(57, "A:OPEN  B:LIBRARY");
+  } else if (screen == WIRELESS_LINK) {
+    using namespace WirelessApp;
+    if (!testing) {
+      heading(saveFailed ? "SAVE FAILED" : "WIRELESS");
+      char channel[4];
+      for (uint8_t i = 0; i < ROW_COUNT; ++i) drawRow(15 + i * 10, LABELS[i], selected == i, value(i, channel));
+      centerText(47, "Match both settings");
+      centerText(57, selected == TEST_ROW ? "A:TEST  B:BACK" : "L/R:SET  B:BACK");
+    } else {
+      heading("LINK TEST");
+      if (radioError) {
+        centerText(30, "RADIO ERROR");
+      } else {
+        char signal[24], loss[8];
+        summary(now, signal, loss);
+        drawRow(17, "Signal", false, signal);
+        drawRow(28, "RX loss", false, loss);
+        char profile[20];
+        snprintf(profile, sizeof(profile), "CH %u  %s", BattleRadio::activeProfile.channel,
+                 BattleRadio::activeProfile.longRange ? "LONG RANGE" : "STANDARD");
+        centerText(44, profile);
+      }
+      centerText(57, radioError ? "A:RETRY  B:BACK" : "A:RESET  B:BACK");
+    }
   } else if (screen == LIGHT_APP) {
     heading(ConsoleLight::saveFailed ? "SAVE FAILED" : "LIGHTS");
     char brightness[6];
@@ -2238,6 +2292,9 @@ void setup() {
   Serial.begin(115200);
   if(piezoAttached)ledcDetach(PIEZO_PIN);
   piezoAttached=piezoFailed=false;pinMode(PIEZO_PIN,OUTPUT);digitalWrite(PIEZO_PIN,LOW);
+#if defined(MINICONSOLE_TFT114) && defined(MINICONSOLE_BREAKOUT_P3)
+  analogSetPinAttenuation(BATTERY_SENSE_PIN, ADC_6db);
+#endif
   silenceSound();
 #ifndef MINICONSOLE_NO_DOOM
   doomSoundPaused=false;
@@ -2254,6 +2311,7 @@ void setup() {
 #endif
   if (!gameVisible(menuItem)) menuItem = nextVisibleGame(GAME_COUNT - 1, 1);
   loadConsoleName();
+  WirelessApp::load();
   ConsoleLight::load();
   soundMuted=storageReady&&prefs.getBool("muted",false);soundSaveFailed=false;
   musicEnabled=!storageReady||prefs.getBool("musicOn",true);musicSaveFailed=false;
@@ -2321,7 +2379,7 @@ void setup() {
   Serial.printf("Console name: %s\n", consoleName);
 #ifdef MINICONSOLE_TFT114
   applyRotation();
-  Serial.printf("MiniConsole %s TFT boot; GPIO4 piezo effects\n", FIRMWARE_VERSION);
+  Serial.printf("MiniConsole %s TFT boot; GPIO%u piezo effects\n", FIRMWARE_VERSION, PIEZO_PIN);
   Serial.printf("Appearance: %s bg=%04X panel=%04X accent=%04X text=%04X\n",UITheme::name(menuTheme.preset),
     menuTheme.color[0],menuTheme.color[1],menuTheme.color[2],menuTheme.color[3]);
 #else

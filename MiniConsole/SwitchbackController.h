@@ -3,7 +3,25 @@
 
 namespace SwitchbackApp {
 constexpr char RecordKey[] = "railBest";
-constexpr uint32_t ExitHoldMs = 650;
+struct RaceAudio {
+  uint32_t boostMs=0, bumpMs=0, skidAt=0;
+  uint8_t laps=0, charges=1;
+  bool finished=false, drifting=false;
+
+  void update(const Switchback::Trial &car,uint32_t now) {
+    if (car.finished && !finished) playSound(Sound::Win,now);
+    else if (car.laps>laps) playSound(Sound::Target,now);
+    else if (car.boostMs>boostMs) playSound(Sound::RaceBoost,now);
+    else if (car.charges>charges) playSound(Sound::Pickup,now);
+    else if (car.bumpMs && !bumpMs) playSound(Sound::RaceBump,now);
+    else if (car.drifting && (!drifting || now-skidAt>=265)) {
+      playSound(Sound::RaceSkid,now);
+      skidAt=now;
+    }
+    boostMs=car.boostMs;bumpMs=car.bumpMs;laps=car.laps;
+    charges=car.charges;finished=car.finished;drifting=car.drifting;
+  }
+};
 
 enum Mode : uint8_t { Solo, Host, Join, ModeCount };
 enum Page : uint8_t { Choose, TimeTrial, Wireless };
@@ -12,11 +30,13 @@ Page page = Choose;
 
 Switchback::Trial trial;
 Switchback::RaceSession match;
+RaceAudio audio;
 uint32_t clockAt = 0, record = 0, sentAt = 0, leavingAt = 0;
 bool paused = false, queuedBoost = false, bestLap = false, radioError = false;
 
 inline void restart(uint32_t now) {
   trial = Switchback::Trial{};
+  audio=RaceAudio{};
   paused = queuedBoost = bestLap = false;
   clockAt = now;
 }
@@ -46,22 +66,30 @@ inline void choose(uint32_t now) {
 }
 
 inline void solo(uint32_t now) {
-  if (buttons[DOWN].pressed) { restart(now); return; }
   if (paused || trial.finished) {
     if (buttons[B].pressed) page = Choose;
-    else if (buttons[A].pressed) {
-      if (trial.finished) restart(now);
-      else { paused = false; clockAt = now; }
+    else if (trial.finished && buttons[A].pressed) restart(now);
+    else if (paused && buttons[UP].pressed) restart(now);
+    else if (paused && (buttons[A].pressed || buttons[DOWN].pressed)) {
+      paused = false;
+      clockAt = now;
+      playSound(Sound::Resume,now);
     }
     return;
   }
-  if (buttons[UP].pressed) { paused = true; queuedBoost = false; return; }
-  queuedBoost |= buttons[B].pressed;
+  if (buttons[DOWN].pressed) {
+    paused=true;
+    queuedBoost=false;
+    playSound(Sound::Pause,now);
+    return;
+  }
+  queuedBoost |= buttons[UP].pressed;
   if (now - clockAt > 96) clockAt = now - 96;
   const int steer = int(buttons[RIGHT].held) - int(buttons[LEFT].held);
   while (now - clockAt >= Switchback::RaceTickMs) {
     clockAt += Switchback::RaceTickMs;
-    trial.step({steer, buttons[A].held, queuedBoost}, Switchback::RaceTickMs);
+    trial.step({steer,buttons[A].held,queuedBoost,buttons[B].held},Switchback::RaceTickMs);
+    audio.update(trial,now);
     queuedBoost = false;
     if (!trial.finished) continue;
     bestLap = trial.elapsed && (!record || trial.elapsed < record);
@@ -89,6 +117,9 @@ inline void leave(uint32_t now) {
 
 inline void wireless(uint32_t now) {
   auto &room=match.room;
+  const auto previousPhase=room.phase;
+  const uint8_t countdown=(room.countdown+9)/10;
+  const bool wasPaused=match.race.paused;
   if (!room.leaving) {
     BattleRadio::Message packet;
     while (BattleRadio::poll(packet)) match.receive(packet.mac,packet.data,packet.length,now);
@@ -103,11 +134,15 @@ inline void wireless(uint32_t now) {
         if (buttons[B].pressed) leave(now);
         break;
       case ConsoleRoom::Playing:
-        if (buttons[UP].held && now-buttons[UP].heldAt>=ExitHoldMs) leave(now);
+        if (match.race.paused && buttons[B].pressed) leave(now);
         else if (room.local<Switchback::MaxRacers) {
           auto &keys=match.controls[room.local];
-          keys.held=(buttons[LEFT].held?1:0)|(buttons[RIGHT].held?2:0)|(buttons[A].held?4:0);
-          if (buttons[B].pressed && !room.stalled(now)) ++keys.boost;
+          keys.held=(buttons[LEFT].held?1:0)|(buttons[RIGHT].held?2:0)|
+            (buttons[A].held?4:0)|(buttons[B].held?8:0);
+          if (!room.stalled(now)) {
+            if (buttons[DOWN].pressed) ++keys.pause;
+            if (buttons[UP].pressed && !match.race.paused) ++keys.boost;
+          }
         }
         break;
       case ConsoleRoom::Finished:
@@ -117,7 +152,20 @@ inline void wireless(uint32_t now) {
     }
     if (page!=Wireless) return;
   }
-  if (!room.leaving) match.update(now);
+  if (!room.leaving) {
+    match.update(now);
+    if (room.phase==ConsoleRoom::Countdown && (room.countdown+9)/10!=countdown)
+      playSound(Sound::Ready,now);
+    if (previousPhase!=ConsoleRoom::Playing && room.phase==ConsoleRoom::Playing) {
+      audio=RaceAudio{};
+      playSound(Sound::Start,now);
+    }
+    if (room.phase==ConsoleRoom::Playing && wasPaused!=match.race.paused)
+      playSound(match.race.paused?Sound::Pause:Sound::Resume,now);
+    if ((room.phase==ConsoleRoom::Playing || room.phase==ConsoleRoom::Finished)
+        && !match.race.paused && !room.stalled(now) && room.local<Switchback::MaxRacers)
+      audio.update(match.race.players[room.local].car,now);
+  }
 
   // Shorter racing intervals than the card/coop games, staggered by seat token.
   const uint32_t period=room.leaving ? 65 : room.phase==ConsoleRoom::Playing ?

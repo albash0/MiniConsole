@@ -117,6 +117,7 @@ int main() {
   checkSaveCompatibility();
   Preferences::flash.clear();
   reboot();
+  menuItem = nextVisibleGame(PINE_DIVIDE, 1);
   press(LEFT, 100);
   assert(menuItem == PINE_DIVIDE);
   press(A, 150); assert(screen == NEW_READY);

@@ -152,6 +152,20 @@ void library(bool party) {
   if (!party && menuItem == SNES) hint = "A: OPEN   B: SYSTEM";
 #endif
   footer(hint);
+#ifdef MINICONSOLE_BREAKOUT_P3
+  sampleBattery(millis());
+  if (batteryMillivolts) {
+    const int x = 8, y = c().height() - 12;
+    const uint16_t color = batteryMillivolts < 3500 ? AMBER : TEXT;
+    const int bars = batteryMillivolts >= 4000 ? 4 :
+                     batteryMillivolts >= 3800 ? 3 :
+                     batteryMillivolts >= 3650 ? 2 :
+                     batteryMillivolts >= 3500 ? 1 : 0;
+    c().drawRect(x, y, 20, 10, color);
+    c().drawFastVLine(x + 20, y + 3, 4, color);
+    for (int bar = 0; bar < bars; ++bar) c().fillRect(x + 2 + bar * 4, y + 2, 3, 6, color);
+  }
+#endif
   small(c().width() - 4 - int(strlen(FIRMWARE_VERSION)) * 6, c().height() - 11, FIRMWARE_VERSION);
 }
 void row(int y,const char *label,const char *value,bool selected) {
@@ -161,8 +175,8 @@ void row(int y,const char *label,const char *value,bool selected) {
   if(value)text(224-textWidth(value),y,value,selected?ACCENT:TEXT);
 }
 void systemMenu() {
-  heading("SYSTEM");const char *items[SYSTEM_ITEM_COUNT]={"Settings","How to play","Button test","Lights"};
-  for (int i = 0; i < SYSTEM_ITEM_COUNT; ++i) row(44 + i * 22, items[i], nullptr, systemItem == i);
+  heading("SYSTEM");const char *items[SYSTEM_ITEM_COUNT]={"Settings","How to play","Button test","Wireless","Lights"};
+  for (int i = 0; i < SYSTEM_ITEM_COUNT; ++i) row(42 + i * 18, items[i], nullptr, systemItem == i);
   footer("A: OPEN        B: LIBRARY");
 }
 void settings() {
@@ -188,6 +202,32 @@ void settings() {
   if(settingsTop+4<count)c().fillTriangle(235,115,232,111,238,111,ACCENT);
   footer(settingItem==consoleNameSettingItem()?"A: RENAME     B: BACK":
          settingItem==(goingOut?4:3)?"A: APPEARANCE    B: BACK":"LEFT / RIGHT: CHANGE   B: BACK");
+}
+
+void wireless(uint32_t now) {
+  using namespace WirelessApp;
+  if (!testing) {
+    heading(saveFailed ? "SAVE FAILED" : "WIRELESS");
+    char channel[4];
+    for (uint8_t i = 0; i < ROW_COUNT; ++i) row(47 + 22 * i, LABELS[i], value(i, channel), selected == i);
+    center(108, "Use the same settings on each console", MUTED, nullptr);
+    footer(selected == TEST_ROW ? "A: START TEST   B: BACK" : "LEFT / RIGHT: SET   B: BACK");
+    return;
+  }
+
+  heading("LINK TEST");
+  if (radioError) center(62, "Radio unavailable", AMBER);
+  else {
+    char signal[24], loss[8], profile[20];
+    summary(now, signal, loss);
+    row(48, "Signal", signal, false);
+    row(72, "RX packet loss", loss, false);
+    snprintf(profile, sizeof(profile), "CH %u  %s", BattleRadio::activeProfile.channel,
+             BattleRadio::activeProfile.longRange ? "LONG RANGE" : "STANDARD");
+    center(94, profile, MUTED, nullptr);
+    center(109, "Open Link Test on the other console", MUTED, nullptr);
+  }
+  footer(radioError ? "A: RETRY   B: BACK" : "A: RESET STATS   B: BACK");
 }
 
 void lights() {
@@ -291,7 +331,7 @@ void controls() {
   else if (controlsPage==GAME_BOY){lines[0]="D-pad, A and B in games";lines[1]="Hold A+B for game menu";lines[2]="Start and Select in menu";lines[3]="Save & exit to close ROM";}
 #endif
   else if (controlsPage == PINE_DIVIDE){lines[0]="Reach Alder Basin before snow";lines[1]="D-pad selects routes and actions";lines[2]="A: choose    B: pause and save";lines[3]="Hunt, trade and treat travelers";}
-  else if (controlsPage == SWITCHBACK){lines[0]="L/R: steer    A: accelerate";lines[1]="Spend B boost at yellow gate";lines[2]="Release A to coast in turns";lines[3]="Race solo or link 2-5 consoles";}
+  else if (controlsPage == SWITCHBACK){lines[0]="L/R: steer    A: accelerate";lines[1]="Hold B and steer to drift";lines[2]="Up: boost   Down: pause";lines[3]="Solo pause: Up to restart";}
   else if (controlsPage == SALVAGE) {lines[0]="A: hit    B: stay";lines[1]="A duplicate loses the pot";lines[2]="First to 200; seven for a bonus";lines[3]="Hold B to leave a hand";}
   else if(controlsPage==SOKOBAN){lines[0]="D-pad: walk / push boxes";lines[1]="Put each box on a target";lines[2]="A: undo   B: pause / save";lines[3]="Paused Left: restart level";}
   else {lines[0]="Left/Right: move";lines[1]=controlsPage==BREAKOUT?"A: serve the ball":"Hold A: fire";lines[2]="B: pause and save";lines[3]="Paused: A resume, B home";}
@@ -402,7 +442,7 @@ bool render(uint32_t now) {
   switch(screen){case HOME:library(false);break;case PARTY_LIBRARY:library(true);break;case SYSTEM_MENU:systemMenu();break;
     case SETTINGS:settings();break;case CONTROLS:controls();break;case BUTTON_TEST:buttonTest();break;case CONTINUE_PROMPT:continuePrompt();break;
     case APPEARANCE:appearance();break;case COLOR_EDITOR:colorEditor();break;
-    case LIGHT_APP:lights();break;
+    case LIGHT_APP:lights();break;case WIRELESS_LINK:wireless(now);break;
     case DECORATIVE_SCREEN:decorative();break;
     case CONSOLE_NAME:
       usePalette(UITheme::preset(0)); c().fillScreen(BG); c().setFont(nullptr);

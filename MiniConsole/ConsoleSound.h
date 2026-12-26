@@ -9,7 +9,7 @@ enum class Effect : uint8_t {
   None, Navigate, Confirm, Back, Start, Pause, Resume, Move, Rotate, Drop,
   Lock, Clear1, Clear2, Clear3, Tetris, Eat, Bounce, Brick, Shot, Hit,
   Hurt, GameOver, Win, Push, Target, Undo, Error, Ready, Deal, Tick,
-  Explosion, Pickup, Door
+  Explosion, Pickup, Door, RaceBoost, RaceSkid, RaceBump
 };
 struct Note { uint16_t hz, ms; };
 struct Pattern { const Note *notes; uint8_t count; };
@@ -21,6 +21,9 @@ constexpr uint8_t priority(Effect e) {
     case Effect::Confirm:case Effect::Back:case Effect::Drop:case Effect::Lock:case Effect::Brick:case Effect::Hit:case Effect::Push:case Effect::Door:return 3;
     case Effect::Eat:case Effect::Target:case Effect::Pickup:case Effect::Error:return 4;
     case Effect::Clear1:case Effect::Clear2:case Effect::Clear3:case Effect::Tetris:case Effect::Ready:return 5;
+    case Effect::RaceSkid:return 2;
+    case Effect::RaceBump:return 3;
+    case Effect::RaceBoost:return 5;
     case Effect::Start:case Effect::Pause:case Effect::Resume:case Effect::Hurt:return 6;
     default:return 7;
   }
@@ -42,6 +45,9 @@ inline Pattern pattern(Effect e) {
   static constexpr Note error[]={{1100,45},{0,30},{1100,45}}, ready[]={{3500,120}}, deal[]={{2100,20},{2900,20}};
   static constexpr Note tick[]={{3000,15}}, explosion[]={{2600,25},{1900,30},{1400,45},{1000,70},{700,100}};
   static constexpr Note pickup[]={{2400,35},{3200,35},{4000,65}}, door[]={{1400,35},{1800,35},{2300,45}};
+  static constexpr Note boost[]={{1100,16},{1560,16},{2210,19},{2960,28}};
+  static constexpr Note skid[]={{3520,13},{2250,11},{3150,15},{2550,24}};
+  static constexpr Note bump[]={{760,18},{0,8},{490,25}};
 #define CONSOLE_PATTERN(x) return {x,uint8_t(sizeof(x)/sizeof(x[0]))}
   switch(e) {
     case Effect::Navigate:CONSOLE_PATTERN(nav);case Effect::Confirm:CONSOLE_PATTERN(confirm);case Effect::Back:CONSOLE_PATTERN(back);
@@ -54,7 +60,8 @@ inline Pattern pattern(Effect e) {
     case Effect::Win:CONSOLE_PATTERN(win);case Effect::Push:CONSOLE_PATTERN(push);case Effect::Target:CONSOLE_PATTERN(target);
     case Effect::Undo:CONSOLE_PATTERN(undo);case Effect::Error:CONSOLE_PATTERN(error);case Effect::Ready:CONSOLE_PATTERN(ready);
     case Effect::Deal:CONSOLE_PATTERN(deal);case Effect::Tick:CONSOLE_PATTERN(tick);case Effect::Explosion:CONSOLE_PATTERN(explosion);
-    case Effect::Pickup:CONSOLE_PATTERN(pickup);case Effect::Door:CONSOLE_PATTERN(door);default:return {nullptr,0};
+    case Effect::Pickup:CONSOLE_PATTERN(pickup);case Effect::Door:CONSOLE_PATTERN(door);
+    case Effect::RaceBoost:CONSOLE_PATTERN(boost);case Effect::RaceSkid:CONSOLE_PATTERN(skid);case Effect::RaceBump:CONSOLE_PATTERN(bump);default:return {nullptr,0};
   }
 #undef CONSOLE_PATTERN
 }

@@ -91,7 +91,7 @@ bool nap(uint16_t ms) {
   return true;
 }
 
-bool radio() { return BattleRadio::begin(PacketSize, false); }
+bool radio() { return BattleRadio::begin(PacketSize, false, BattleRadio::Profile{}); }
 
 void send(Command command, uint16_t wait = 0) {
   Packet p;

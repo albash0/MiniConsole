@@ -12,8 +12,10 @@ constexpr uint32_t FinishGraceMs = 30000;
 constexpr uint8_t RaceLaps = 2;
 constexpr uint8_t MaxRacers = ConsoleRoom::PLAYERS;
 constexpr uint8_t RacePacketSize = ConsoleRoom::PACKET_SIZE;
-constexpr uint8_t DriverBytes = 18;
+constexpr uint8_t DriverBytes = 19;
 static_assert(5 + MaxRacers * DriverBytes <= ConsoleRoom::DATA_SIZE, "Race snapshot fits ESP-NOW");
+
+static_assert(BoostTopSpeed <= 255, "Race speed fits a snapshot byte");
 
 struct Driver {
   Trial car;
@@ -27,7 +29,7 @@ struct Race {
   Driver players[MaxRacers];
   uint32_t clock = 0, firstFinish = 0;
   uint8_t active = 0, finishCount = 0;
-  bool done = false;
+  bool done = false, paused = false;
 
   void begin(uint8_t seats) {
     *this = Race{};
@@ -47,7 +49,7 @@ struct Race {
 
   bool inDraft(uint8_t follower) const {
     const Trial &car = players[follower].car;
-    if (car.speed < 42 || car.finished || car.bumpMs || car.boostMs) return false;
+    if (car.speed < 42 || car.finished || car.bumpMs || car.boostMs || car.drifting) return false;
     const Point heading = forward(car.heading);
     for (uint8_t i = 0; i < MaxRacers; ++i) {
       if (i == follower || !(active & (1 << i))) continue;
@@ -55,13 +57,13 @@ struct Race {
       if (leader.finished || leader.speed < 42 || dot(heading, forward(leader.heading)) < 0.91f) continue;
       const Point gap = leader.car - car.car;
       const float ahead = dot(gap, heading);
-      if (ahead >= 12 && ahead <= 48 && std::fabs(dot(gap, side(heading))) <= 9) return true;
+      if (ahead >= 12 && ahead <= 64 && std::fabs(dot(gap, side(heading))) <= 9) return true;
     }
     return false;
   }
 
   void step(const Input (&inputs)[MaxRacers]) {
-    if (done) return;
+    if (done || paused) return;
     clock += RaceTickMs;
     for (uint8_t i = 0; i < MaxRacers; ++i) {
       if (!(active & (1 << i))) continue;
@@ -116,9 +118,9 @@ inline void write16(uint8_t *data, uint16_t value) {
 inline uint16_t read16(const uint8_t *data) { return uint16_t(data[0]) | (uint16_t(data[1]) << 8); }
 
 struct Controls {
-  uint8_t held = 0, boost = 0;
+  uint8_t held = 0, boost = 0, pause = 0;
   Input input(bool edge = false) const {
-    return {int(bool(held & 2)) - int(bool(held & 1)), bool(held & 4), edge};
+    return {int(bool(held & 2)) - int(bool(held & 1)), bool(held & 4), edge, bool(held & 8)};
   }
 };
 
@@ -127,13 +129,13 @@ struct RaceSession {
   Race race, previous;
   Trial localView;
   Controls controls[MaxRacers]{};
-  uint8_t applied[MaxRacers]{};
+  uint8_t applied[MaxRacers]{}, pauseApplied[MaxRacers]{};
   uint32_t frameAt = 0, viewAt = 0, snapshotAt = 0;
   bool haveSnapshot = false;
 
   void open(bool host, uint32_t id, const char *name, uint32_t now) {
     *this = RaceSession{};
-    room.open(host, id, name, now, "SR01", MaxRacers);
+    room.open(host, id, name, now, "SR06", MaxRacers);
   }
 
   bool rematch(uint32_t now) {
@@ -156,7 +158,10 @@ struct RaceSession {
       room.startEvent = false;
       race.begin(room.active());
       previous = race;
-      for (uint8_t i=0;i<MaxRacers;++i) applied[i]=controls[i].boost;
+      for (uint8_t i=0;i<MaxRacers;++i) {
+        applied[i]=controls[i].boost;
+        pauseApplied[i]=controls[i].pause;
+      }
       frameAt = now;
     }
     if (room.phase != ConsoleRoom::Playing || room.stalled(now)) {
@@ -164,12 +169,25 @@ struct RaceSession {
       return;
     }
     if (!room.host) {
-      if (!haveSnapshot) { viewAt = now; return; }
+      if (!haveSnapshot || race.paused) { viewAt = now; return; }
       if (now-viewAt>80) viewAt=now-80;
       while (now-viewAt>=RaceTickMs) {
         localView.step(controls[room.local].input());
         viewAt+=RaceTickMs;
       }
+      return;
+    }
+    bool pauseRequested=false;
+    for (uint8_t i=0;i<MaxRacers;++i) {
+      if (!(race.active & (1<<i))) continue;
+      const bool fresh=i==0 || now-room.seats[i].heard<MultiplayerTiming::INPUT_STALE_MS;
+      if (fresh && controls[i].pause!=pauseApplied[i]) pauseRequested=true;
+      pauseApplied[i]=controls[i].pause;
+    }
+    if (pauseRequested && !race.done) race.paused=!race.paused;
+    if (race.paused || pauseRequested) {
+      for (uint8_t i=0;i<MaxRacers;++i) applied[i]=controls[i].boost;
+      frameAt=now;
       return;
     }
     if (now-frameAt>96) frameAt=now-96;
@@ -193,6 +211,7 @@ struct RaceSession {
       const auto &keys=controls[room.local];
       room.inputs[room.local][0]=keys.held;
       room.inputs[room.local][1]=keys.boost;
+      room.inputs[room.local][2]=keys.pause;
     }
     room.write(packet);
   }
@@ -201,9 +220,9 @@ struct RaceSession {
     ConsoleRoom::Room next=room;
     if (!next.receive(mac,packet,size,now)) return false;
     if (room.host) {
-      for (uint8_t i=1;i<MaxRacers;++i) if (next.inputs[i][0]>7) return false;
+      for (uint8_t i=1;i<MaxRacers;++i) if (next.inputs[i][0]>15) return false;
       room=next;
-      for (uint8_t i=1;i<MaxRacers;++i) controls[i]={room.inputs[i][0],room.inputs[i][1]};
+      for (uint8_t i=1;i<MaxRacers;++i) controls[i]={room.inputs[i][0],room.inputs[i][1],room.inputs[i][2]};
       return true;
     }
     if (next.epoch!=room.epoch) {
@@ -218,7 +237,7 @@ struct RaceSession {
       race=snapshot;
       const Trial &car=race.players[next.local].car;
       const bool first=!haveSnapshot;
-      if (first || car.finished || next.frozen || !localView.started) localView=car;
+      if (first || car.finished || next.frozen || race.paused || !localView.started) localView=car;
       else {
         // Keep steering responsive between snapshots. The host owns position and
         // race rules, so every snapshot pulls the local prediction back in line.
@@ -244,7 +263,7 @@ private:
     uint8_t *b=room.snapshot;
     memset(b,0,ConsoleRoom::DATA_SIZE);
     BlockBattle::put32(b,race.clock);
-    b[4]=race.active;
+    b[4]=race.active | (race.paused ? 128 : 0);
     for(uint8_t i=0;i<MaxRacers;++i) {
       if (!(race.active & (1<<i))) continue;
       const Driver &driver=race.players[i];
@@ -257,19 +276,20 @@ private:
       p[7]=car.boostMs/16;
       p[8]=car.bumpMs/16;
       p[9]=car.laps | (car.checkpoint<<2) | (car.shortcut?16:0) |
-        (car.rewarded?32:0) | (driver.drafting?64:0);
+        (car.rewarded?32:0) | (driver.drafting?64:0) | (car.drifting?128:0);
       p[10]=car.charges;
       p[11]=driver.draftMs*100/DraftChargeMs;
       BlockBattle::put32(p+12,driver.finishMs);
       p[16]=driver.place;
-      p[17]=applied[i];
+      write16(p+17,uint16_t(int16_t(car.travel*8192)));
     }
   }
 
   static bool decode(const ConsoleRoom::Room &from, Race &out) {
     const uint8_t *b=from.snapshot;
-    if (b[4]!=from.active()) return false;
-    out.begin(b[4]);
+    if ((b[4]&127)!=from.active()) return false;
+    out.begin(b[4]&127);
+    out.paused=b[4]&128;
     out.clock=BlockBattle::get32(b);
     out.done=from.phase==ConsoleRoom::Finished;
     if (out.clock>RaceLimitMs+RaceTickMs) return false;
@@ -280,12 +300,13 @@ private:
       Driver &driver=out.players[i];
       Trial &car=driver.car;
       const uint16_t x=read16(p), y=read16(p+2);
-      const int16_t heading=int16_t(read16(p+4));
+      const int16_t heading=int16_t(read16(p+4)), travel=int16_t(read16(p+17));
       const uint8_t flags=p[9];
       driver.finishMs=BlockBattle::get32(p+12);
       driver.place=p[16];
-      if(x>720*16 || y>890*16 || heading<-25737 || heading>25737 || p[6]>146 ||
-         p[7]>79 || p[8]>10 || flags>127 || (flags&3)>RaceLaps || p[10]>3 || p[11]>100 ||
+      if(x>720*16 || y>890*16 || heading<-25737 || heading>25737 ||
+         travel<-25737 || travel>25737 || p[6]>BoostTopSpeed ||
+         p[7]>79 || p[8]>10 || (flags&3)>RaceLaps || p[10]>3 || p[11]>100 ||
          driver.finishMs>out.clock || driver.place>from.players() ||
          bool(driver.place)!=bool(driver.finishMs) || bool(driver.place)!=((flags&3)==RaceLaps) ||
          (driver.place && (places & (1<<(driver.place-1))))) return false;
@@ -295,7 +316,9 @@ private:
         if (driver.place==1) out.firstFinish=driver.finishMs;
       }
       car.car={x/16.0f,y/16.0f};
-      car.heading=car.camera=heading/8192.0f;
+      car.heading=heading/8192.0f;
+      car.travel=travel/8192.0f;
+      car.camera=angle(car.travel+0.35f*angle(car.heading-car.travel));
       car.speed=p[6];
       car.boostMs=p[7]*16;
       car.bumpMs=p[8]*16;
@@ -306,6 +329,7 @@ private:
       car.charges=p[10];
       car.elapsed=driver.finishMs ? driver.finishMs : out.clock;
       car.finished=driver.place!=0;
+      car.drifting=flags&128;
       driver.drafting=flags&64;
       driver.draftMs=uint32_t(p[11])*DraftChargeMs/100;
     }
