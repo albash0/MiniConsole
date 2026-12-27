@@ -19,7 +19,7 @@ for test in ui suspend_ui going_out party_ui sound_ui music_ui auto_sleep_ui mot
   -o "$test_build/$test"
 "$test_build/$test" "$@"
 done
-for test in tft appearance_ui native_games themed_games game_theme_ui switchback_ui; do
+for test in tft appearance_ui native_games themed_games game_theme_ui switchback_ui tft_features v5; do
 "$cxx" -std=c++17 -O1 -g -fsanitize=address,undefined -DARDUINO=10819 -DMINICONSOLE_HOST_TEST=1 -DMINICONSOLE_TFT114=1 \
   -I"$sketch_dir/tests/host" -I"$sketch_dir/../libraries/Adafruit_GFX_Library" \
   -I"$sketch_dir/../libraries/DiablitoOLED/src" \

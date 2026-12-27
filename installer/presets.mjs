@@ -26,7 +26,11 @@ export const supportedGames = (display, version) => games.filter(({id}) =>
   (display === "tft" || !tftOnly.has(id)) &&
   (id !== "switchback-sprint" || supportsSwitchback(version)));
 
-export function bundleFor(display, selected) {
+export function bundleFor(display, selected, builds) {
+  if (display === "tft" && !selected.includes("snes") && !selected.includes("doom")) {
+    const variant = selected.includes("game-boy") ? "tft-standard" : "tft-arcade";
+    if (builds?.[variant]) return variant;
+  }
   return display + "-full";
 }
 

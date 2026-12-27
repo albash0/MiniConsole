@@ -51,6 +51,10 @@ int main() {
   assert(screen == SYSTEM_MENU);
   press(UP);
   assert(systemItem == SYSTEM_ITEM_COUNT - 1);
+#ifdef MINICONSOLE_TFT114
+  press(UP);
+#endif
+  assert(systemItem==SYSTEM_LIGHTS);
   press(A);
   assert(screen == LIGHT_APP);
   render(clockNow);

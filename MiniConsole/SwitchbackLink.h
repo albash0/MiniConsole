@@ -270,7 +270,7 @@ struct RaceSession {
       for (uint8_t i=1;i<MaxRacers;++i) {
         controls[i]={room.inputs[i][0],room.inputs[i][1],room.inputs[i][2]};
         // Default zero is Classic, including packets from older guests.
-        if (room.phase==ConsoleRoom::Lobby) cars[i]=CarId(room.inputs[i][3]);
+        if (room.phase==ConsoleRoom::Lobby || room.phase==ConsoleRoom::Countdown) cars[i]=CarId(room.inputs[i][3]);
       }
       return true;
     }

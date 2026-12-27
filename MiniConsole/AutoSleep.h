@@ -13,6 +13,10 @@ constexpr int OptionCount = sizeof(Minutes) / sizeof(*Minutes);
 uint8_t option = Default;
 uint32_t lastActivity = 0;
 bool saveFailed = false;
+#ifdef MINICONSOLE_TFT114
+bool manualPending = false, manualFailed = false;
+void requestSleep() { manualPending = true; manualFailed = false; }
+#endif
 #ifdef MINICONSOLE_HOST_TEST
 bool sleeping = false;
 #else
@@ -28,6 +32,9 @@ void load(uint32_t now) {
     if (Minutes[i] == saved) option = i;
   lastActivity = now;
   saveFailed = false;
+#ifdef MINICONSOLE_TFT114
+  manualPending = manualFailed = false;
+#endif
 #ifdef MINICONSOLE_HOST_TEST
   sleeping = false;
 #endif
@@ -94,6 +101,9 @@ void cancelWake() {
 
 bool sleep(uint32_t now) {
   if (!saveResumePoint(now)) return false;
+#ifdef MINICONSOLE_TFT114
+  PlayStats::flush(now);
+#endif
 #ifndef MINICONSOLE_HOST_TEST
   // EXT1 retains the wake pin's pull-up while the digital GPIO block is off.
   if (rtc_gpio_init(WakePin) != ESP_OK ||
@@ -139,16 +149,32 @@ bool service(uint32_t now) {
   if (sleeping) return true;
 #endif
   const uint32_t interval = uint32_t(Minutes[option]) * 60000;
-  if (!interval || wakeButtonsPending || sessionActive()) {
+  bool activeInput = wakeButtonsPending;
+  for (const auto &button : buttons)
+    if (button.raw || button.held || button.pressed) activeInput = true;
+#ifdef MINICONSOLE_TFT114
+  if (manualPending && BattleRadio::running) manualPending = false;
+  if (manualPending) {
+    if (activeInput) return false; // Wait for A to be released before arming wake.
+    manualPending = false;
     lastActivity = now;
+    if (sleep(now)) return true;
+    manualFailed = true;
+    playSound(Sound::Error, now);
     return false;
   }
-  for (const auto &button : buttons) {
-    if (button.raw || button.held || button.pressed) {
-      lastActivity = now;
-      return false;
-    }
+#endif
+  if (!interval || activeInput || sessionActive()) {
+    lastActivity = now;
+#ifdef MINICONSOLE_TFT114
+    TFTDisplayOptions::dim(false);
+#endif
+    return false;
   }
+#ifdef MINICONSOLE_TFT114
+  const uint32_t dimFor = interval / 4 < 30000 ? interval / 4 : 30000;
+  TFTDisplayOptions::dim(now - lastActivity >= interval - dimFor);
+#endif
   if (now - lastActivity < interval) return false;
   // A save or wake-configuration failure gets a full interval before retry.
   lastActivity = now;

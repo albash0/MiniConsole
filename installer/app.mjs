@@ -1,6 +1,6 @@
-import { bundleFor, cleanPreset, encodePresets, readPresets, supportedGames, supportedThemes, themes } from "./presets.mjs?v=firmware-archive-1";
-import { personalizeImage } from "./image.mjs?v=firmware-archive-1";
-import { checkedFile, flashConsole } from "./flash.mjs?v=firmware-archive-1";
+import { bundleFor, cleanPreset, encodePresets, readPresets, supportedGames, supportedThemes, themes } from "./presets.mjs?v=firmware-v5-1";
+import { personalizeImage } from "./image.mjs?v=firmware-v5-1";
+import { checkedFile, flashConsole } from "./flash.mjs?v=firmware-v5-1";
 
 const el = (id) => document.getElementById(id);
 const ui = {
@@ -37,7 +37,7 @@ function config(title = "Custom setup") {
 function availableBundle() {
   if (!catalog) return undefined;
   const builds = selectedVersion === catalog.firmwareVersion ? catalog.bundles : catalog.archives?.[selectedVersion];
-  return builds?.[bundleFor(display, selected)];
+  return builds?.[bundleFor(display, selectedGames(), builds)];
 }
 function updateSummary() {
   const bundle = availableBundle();
@@ -230,7 +230,7 @@ ui.download.addEventListener("click", async () => {
     const choice = config();
     const bundle = availableBundle();
     const image = await personalizeImage(await checkedFile(bundle.app), choice, undefined, bundle.firmwareVersion);
-    download(image, "miniconsole-" + bundle.firmwareVersion + "-" + bundleFor(choice.display, choice.games) + ".bin", "application/octet-stream");
+    download(image, "miniconsole-" + bundle.firmwareVersion + "-" + bundle.app.path.split("/").at(-2) + ".bin", "application/octet-stream");
     status("App image downloaded.");
   } catch (error) { status(error.message, true); }
 });

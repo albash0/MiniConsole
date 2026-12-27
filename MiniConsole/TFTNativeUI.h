@@ -117,8 +117,19 @@ void icon(int id,int x,int y) {
 void library(bool party) {
   int id=party?GAME_COUNT+partyItem:menuItem;
   heading(party ? "GOING OUT" : consoleName);
-  char line[32];int page=party?partyItem+2:visibleGameRank(menuItem)+1+(goingOut?PARTY_COUNT+1:0);
-  snprintf(line,sizeof(line),"%d/%u",page,libraryPages());small(230-int(strlen(line))*6,10,line);
+  uint8_t games[GAME_COUNT];
+  const uint8_t count = TFTLibrary::list(TFTLibrary::shelf, games);
+  const bool full = party || TFTLibrary::shelf == TFTLibrary::All;
+  const int page = party ? partyItem + 2 :
+    TFTLibrary::currentIndex(games, count) + 1 + (full && goingOut ? PARTY_COUNT + 1 : 0);
+  const int total = full ? libraryPages() : count;
+  char line[32];
+  snprintf(line, sizeof(line), "%d/%d", page, total);
+  small(230 - int(strlen(line)) * 6, 10, line);
+  if (!full) {
+    const char *group = TFTLibrary::Titles[TFTLibrary::shelf];
+    small(196 - int(strlen(group)) * 6, 10, group, ACCENT);
+  }
   c().fillRoundRect(8,34,224,70,10,PANEL);c().drawRoundRect(8,34,224,70,10,BORDER);
   icon(id,22,47);
   const char *title=party?PARTY_NAMES[partyItem]:GAME_NAMES[menuItem];
@@ -142,16 +153,21 @@ void library(bool party) {
   else if(menuItem==SOKOBAN)snprintf(line,sizeof(line),"%u / 10 COMPLETE",sokoSolved);
   else snprintf(line,sizeof(line),"BEST %lu",(unsigned long)(menuItem==SNAKE?best:menuItem==BLOCKS?blocksBest:menuItem==BREAKOUT?breakoutBest:menuItem==MOTORWAYS?motorBest:invadersBest));
   small(85,(!party&&(menuItem==MOTORWAYS||menuItem==PARTNERS||menuItem==SWITCHBACK))?95:91,line);
-  int total=libraryPages(),start=(240-(total-1)*13)/2;
-  for(int i=0;i<total;++i)c().fillCircle(start+i*13,112,i==page-1?3:1,i==page-1?ACCENT:BORDER);
-  const char *hint = "A: PLAY   B: SYSTEM";
-#ifdef MINICONSOLE_GAME_BOY
-  if (!party && menuItem == GAME_BOY) hint = "A: OPEN   B: SYSTEM";
+  const int start = (240 - (total - 1) * 6) / 2;
+  for (int i = 0; i < total; ++i)
+    c().fillCircle(start + i * 6, 110, i == page - 1 ? 3 : 1, i == page - 1 ? ACCENT : BORDER);
+  if (party) footer("A: PLAY   B: SYSTEM");
+  else {
+    small(7, 107, "UP: LIBRARY", ACCENT);
+    small(179, 107, TFTLibrary::favorite(menuItem) ? "DN:UNSTAR" : "DN:STAR", ACCENT);
+    c().fillRect(0, 120, c().width(), 15, BG);
+#ifdef MINICONSOLE_BREAKOUT_P3
+    constexpr int HintX = 36;
+#else
+    constexpr int HintX = 8;
 #endif
-#ifdef MINICONSOLE_SNES
-  if (!party && menuItem == SNES) hint = "A: OPEN   B: SYSTEM";
-#endif
-  footer(hint);
+    small(HintX, 124, TFTLibrary::saveFailed ? "LIBRARY SAVE FAILED" : "A: PLAY   B: SYSTEM", TEXT);
+  }
 #ifdef MINICONSOLE_BREAKOUT_P3
   sampleBattery(millis());
   if (batteryMillivolts) {
@@ -174,22 +190,39 @@ void row(int y,const char *label,const char *value,bool selected) {
   text(18,y,label,selected?TEXT:MUTED);
   if(value)text(224-textWidth(value),y,value,selected?ACCENT:TEXT);
 }
-void systemMenu() {
-  heading("SYSTEM");const char *items[SYSTEM_ITEM_COUNT]={"Settings","How to play","Button test","Wireless","Lights"};
-  for (int i = 0; i < SYSTEM_ITEM_COUNT; ++i) row(42 + i * 18, items[i], nullptr, systemItem == i);
-  footer("A: OPEN        B: LIBRARY");
+void compactRow(int y, const char *label, const char *value, bool selected) {
+  if (selected) c().fillRoundRect(7, y - 12, 226, 15, 4, PANEL);
+  text(15, y, label, selected ? ACCENT : TEXT);
+  if (value) text(227 - textWidth(value), y, value, MUTED);
 }
+void catalog() {
+  using namespace TFTLibrary;
+  heading("GAME LIBRARY");
+  for (uint8_t i = 0; i < ShelfCount; ++i) {
+    uint8_t games[GAME_COUNT];
+    char value[8];
+    snprintf(value, sizeof(value), "%u", list(Shelf(i), games));
+    compactRow(41 + i * 15, Titles[i], value, choice == i);
+  }
+  footer("A: OPEN   RIGHT: PLAY TOGETHER   B:BACK");
+}
+#include "TFTSystemViews.h"
 void settings() {
-  heading(soundSaveFailed||musicSaveFailed||gameThemeSaveFailed||AutoSleepApp::saveFailed||(goingOut&&goalSaveFailed)?"SAVE FAILED":"SETTINGS");
+  heading(soundSaveFailed||musicSaveFailed||gameThemeSaveFailed||TFTDisplayOptions::saveFailed||AutoSleepApp::saveFailed||(goingOut&&goalSaveFailed)?"SAVE FAILED":"SETTINGS");
   uint8_t count=settingsCount();if(settingItem>=count)settingItem=0;
   if(settingsTop>settingItem)settingsTop=settingItem;
   if(settingItem>=settingsTop+4)settingsTop=settingItem-3;
   if(settingsTop>count-4)settingsTop=count-4;
   for(uint8_t i=settingsTop;i<count&&i<settingsTop+4;++i) {
-    const char *label;const char *value;char goal[8],sleepLabel[8];snprintf(goal,sizeof(goal),"%u",drinkGoal);
+    const char *label;const char *value;char goal[8],sleepLabel[8],brightness[8];snprintf(goal,sizeof(goal),"%u",drinkGoal);
     if(i==0){label="Speed";value=SPEED_NAMES[speed];}
     else if(i==1){label="Walls";value=wrapEdges?"Wrap":"Solid";}
     else if(i==2){label="Flip screen";value=flipped?"On":"Off";}
+    else if (i == brightnessSettingItem()) {
+      label = "Brightness";
+      snprintf(brightness, sizeof(brightness), "%u%%", TFTDisplayOptions::brightness);
+      value = brightness;
+    }
     else if(i==autoSleepSettingItem()){label="Auto sleep";value=AutoSleepApp::value(sleepLabel);}
     else if(i==consoleNameSettingItem()){label="Console name";value=consoleName;}
     else if(i==gameThemeSettingItem()){label="Match system theme";value=matchGameTheme?"On":"Off";}
@@ -380,8 +413,8 @@ void pauseOrOver() {
   uint32_t score=menuItem==SNAKE?game.score():menuItem==BLOCKS?blocks.score:menuItem==BREAKOUT?breakout.score:menuItem==MOTORWAYS?motorways.score:invaders.score;
   if(puzzle)snprintf(value,sizeof(value),"%u moves",sokoban.moves);else snprintf(value,sizeof(value),"%lu",(unsigned long)score);
   center(portrait?116:91,value,TEXT,&FreeSansBold18pt7b);
-  if(portrait){center(153,paused?"A: resume":"Up: retry");center(183,"B: home");footer(paused?(pauseSaved?"SAVED TO FLASH":"SAVE FAILED"):"UP: RETRY   B: HOME");}
-  else footer(paused?(menuItem==SNAKE?"A: RESUME       B: HOME":"A: GO  LEFT: RESTART  B: HOME"):puzzle?(sokoLevel==9?"A: LEVELS      B: HOME":"A: NEXT        B: HOME"):"A: RETRY       B: HOME");
+  if(portrait){center(153,paused?"A: resume":"Up: retry");center(183,"B: home");footer(paused?(pauseSaved?"RIGHT: QUICK SETTINGS":"SAVE FAILED"):"UP: RETRY   B: HOME");}
+  else footer(paused?(menuItem==SNAKE?"A: RESUME   RIGHT: QUICK   B: HOME":"A:GO  L:RESTART  R:QUICK  B:HOME"):puzzle?(sokoLevel==9?"A: LEVELS      B: HOME":"A: NEXT        B: HOME"):"A: RETRY       B: HOME");
 }
 void counter(uint32_t now) {
   uint32_t age=now-pourStartedAt,celebration=now-confettiStartedAt;
@@ -440,7 +473,7 @@ bool render(uint32_t now) {
   if(screen==PLAYING||screen==BLOCKS_PLAYING||screen==NEW_PLAYING||screen==DOOM_RUNNING)return false;
   usePalette(menuTheme);
   c().setRotation(((portraitScreen()?3:0)+(flipped?2:0))&3);c().fillScreen(BG);
-  switch(screen){case HOME:library(false);break;case PARTY_LIBRARY:library(true);break;case SYSTEM_MENU:systemMenu();break;
+  switch(screen){case GROUP_SCREEN:together();break;case STATISTICS:stats();break;case SAVE_BROWSER:saveBrowser();break;case HOME:library(false);break;case LIBRARY_CATALOG:catalog();break;case PARTY_LIBRARY:library(true);break;case SYSTEM_MENU:systemMenu();break;
     case SETTINGS:settings();break;case CONTROLS:controls();break;case BUTTON_TEST:buttonTest();break;case CONTINUE_PROMPT:continuePrompt();break;
     case APPEARANCE:appearance();break;case COLOR_EDITOR:colorEditor();break;
     case LIGHT_APP:lights();break;case WIRELESS_LINK:wireless(now);break;

@@ -33,6 +33,9 @@ struct Message {
 };
 inline Profile gameProfile, activeProfile;
 inline bool running = false;
+// Play Together multiplexes its own repeated control frames with game traffic.
+// The hook runs only on the sketch thread, outside the callback's critical section.
+inline bool (*control)(const Message &) = nullptr;
 #ifndef MINICONSOLE_HOST_TEST
 constexpr uint8_t QUEUE_SIZE = 16;
 constexpr int8_t TX_POWER = 72;  // Quarter-dBm units, subject to the driver's country limit.
@@ -131,7 +134,7 @@ inline bool begin(uint8_t length = BlockBattle::PACKET_SIZE, bool announce = tru
   return true;
 }
 
-inline bool poll(Message &message) {
+inline bool pop(Message &message) {
   portENTER_CRITICAL(&mux);
   const bool found = count != 0;
   if (found) { message = queue[head]; head = (head + 1) % QUEUE_SIZE; --count; }
@@ -156,9 +159,9 @@ inline bool sendRaw(const uint8_t *mac, const uint8_t *data, int length) {
 }
 
 inline bool send(const uint8_t *mac, const BlockBattle::Packet &packet) {
-  uint8_t data[BlockBattle::PACKET_SIZE];
+  uint8_t data[MAX_PACKET]{};
   BlockBattle::encode(packet, data);
-  return sendRaw(mac, data, sizeof(data));
+  return sendRaw(mac, data, control ? MAX_PACKET : BlockBattle::PACKET_SIZE);
 }
 #else
 inline bool begin(uint8_t length = BlockBattle::PACKET_SIZE, bool = true, Profile profile = gameProfile) {
@@ -168,8 +171,17 @@ inline bool begin(uint8_t length = BlockBattle::PACKET_SIZE, bool = true, Profil
   return true;
 }
 inline void stop() { running = false; }
-inline bool poll(Message &) { return false; }
+inline bool pop(Message &) { return false; }
 inline bool send(const uint8_t *, const BlockBattle::Packet &) { return running; }
 inline bool sendRaw(const uint8_t *, const uint8_t *, int) { return running; }
 #endif
+inline bool poll(Message &message) {
+  while(pop(message)) {
+    if(control && control(message))continue;
+    if(control && message.length==MAX_PACKET && !memcmp(message.data,"MCBB",4))
+      message.length=BlockBattle::PACKET_SIZE;
+    return true;
+  }
+  return false;
+}
 }

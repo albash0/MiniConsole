@@ -50,8 +50,9 @@ public:
     // The TFT PCB mounts the header at the top, so this is its fixed landscape
     // base. Games and Flip screen rotate the buffered image relative to it.
     panel_.setRotation(3); panel_.fillScreen(BACKGROUND);
-    digitalWrite(BACKLIGHT, HIGH);
 #endif
+    panelAwake_ = true;
+    applyBacklight();
     clearDisplay(); compose(); return true;
   }
   void setRotation(uint8_t value) override {
@@ -112,19 +113,27 @@ public:
     panel_.endWrite();
 #endif
   }
+  void setBrightness(uint8_t percent) {
+    brightness_ = percent > 100 ? 100 : percent;
+    if (panelAwake_) applyBacklight();
+  }
+  uint8_t brightness() const { return panelAwake_ ? brightness_ : 0; }
+
   void setPanelAwake(bool awake) {
+    if (panelAwake_ == awake) return;
+    panelAwake_ = awake;
+    if (!awake) applyBacklight();
 #ifndef MINICONSOLE_HOST_TEST
     if (awake) {
       panel_.sendCommand(ST77XX_SLPOUT);
       delay(120);
       panel_.enableDisplay(true);
-      digitalWrite(BACKLIGHT, HIGH);
     } else {
-      digitalWrite(BACKLIGHT, LOW);
       panel_.enableDisplay(false);
       panel_.sendCommand(ST77XX_SLPIN);
     }
 #endif
+    if (awake) applyBacklight();
   }
   void display() { compose(); presentPhysical(); }
   void composeDoom(const uint16_t *source, bool flip) {
@@ -148,6 +157,29 @@ public:
     presentPhysical();
   }
 private:
+  void applyBacklight() {
+    const uint8_t level = brightness();
+#ifndef MINICONSOLE_HOST_TEST
+    if (level && level < 100) {
+      if (!backlightPwm_) backlightPwm_ = ledcAttach(BACKLIGHT, 16000, 8);
+      if (backlightPwm_) {
+        ledcWrite(BACKLIGHT, (uint32_t(level) * 255 + 50) / 100);
+        return;
+      }
+    }
+    if (backlightPwm_) {
+      ledcDetach(BACKLIGHT);
+      backlightPwm_ = false;
+    }
+#endif
+    pinMode(BACKLIGHT, OUTPUT);
+    digitalWrite(BACKLIGHT, level ? HIGH : LOW);
+  }
+  uint8_t brightness_ = 100;
+  bool panelAwake_ = false;
+#ifndef MINICONSOLE_HOST_TEST
+  bool backlightPwm_ = false;
+#endif
   uint16_t resolve(uint16_t color) const { return color == BLACK ? background_ : color == WHITE ? ink_ : color; }
   GFXcanvas1 mono_;
   GFXcanvas16 canvas_;

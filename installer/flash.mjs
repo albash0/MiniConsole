@@ -1,4 +1,4 @@
-import { bytesToHex, equalBytes, personalizeImage, sha256 } from "./image.mjs?v=firmware-archive-1";
+import { bytesToHex, equalBytes, personalizeImage, sha256 } from "./image.mjs?v=firmware-v5-1";
 
 const PARTITIONS = 0x8000, APP = 0x10000;
 const browserLibrary = "https://unpkg.com/esptool-js@0.7.1/bundle.js";

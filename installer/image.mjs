@@ -1,4 +1,4 @@
-import { cleanPreset, supportedGames, supportedThemes, supportsSwitchback, themes } from "./presets.mjs?v=firmware-archive-1";
+import { cleanPreset, supportedGames, supportedThemes, supportsSwitchback, themes } from "./presets.mjs?v=firmware-v5-1";
 
 export const PRESET_MARKER = new TextEncoder().encode("MCPRESETv1::DATA");
 export const bytesToHex = (bytes) => Array.from(bytes, (v) => v.toString(16).padStart(2, "0")).join("");

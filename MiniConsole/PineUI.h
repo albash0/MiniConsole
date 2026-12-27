@@ -91,7 +91,7 @@ void draw() {
     text(7, wide ? 85 : 28, status, paused ? (pauseSaved ? accent : danger) : pine.stage == Arrived ? accent : danger);
     snprintf(line, sizeof(line), "%u miles traveled", pine.miles);
     text(7, wide ? 103 : 43, line, muted);
-    footer(paused ? "A:RESUME B:HOME" : "A:RETRY B:HOME");
+    footer(paused ? (wide?"A: RESUME   RIGHT: QUICK   B: HOME":"A:RESUME B:HOME") : "A:RETRY B:HOME");
     return;
   }
 

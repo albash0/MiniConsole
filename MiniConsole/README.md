@@ -1,5 +1,42 @@
 # MiniConsole
 
+## v5.0.0 · Original 1.14-inch TFT
+
+Press **B** at Home to open System. **Up** opens the library, where **Right** is a shortcut to Play Together. The firmware uses the original six-button mapping. It needs no new PCB features.
+
+### Play Together
+
+Use the same radio channel and range profile on each v5 console. In **System → Play Together** choose Host on one, Join on the rest. Join finds the first available nearby group. The host uses Left/Right to select a game and Up/Down for its options. Guests can vote with Left/Right and toggle ready with A. Changing games or options clears readiness. Votes are advisory. The host presses A when everyone is ready. A game must be visible on every console.
+
+| Game | Consoles | Host setting |
+|---|---|---|
+| Switchback Sprint | 2–5 | Course |
+| Flip 7 | 2–5 | Standard rules |
+| Pocket Partners | 2–4 | Unlocked room |
+| Block Battle | 2 | Speed |
+
+The normal game exit returns the party to the lobby. In Switchback pause with Down and press B, or press B on results. In Pocket Partners pause with Up and press B. In Flip 7 hold B. In Block Battle use B on results. Press B in the group lobby to leave or close it. Brief outages use the existing reconnect window. If the host goes away permanently, create a new group. Direct game lobbies are still available.
+
+### Saved games and quick settings
+
+**System → Saved games** lists one run each for Snake, Tetris, Breakout, Invaders, Sokoban, Micro Motorways and Oregon Trail. Pause to save, then leave with B. Select a saved run with Up/Down and A. Starting a fresh run or finishing it clears only that title's slot. The old v4 checkpoint remains readable. Boot resume still only appears after powering off or sleeping in a game with a checkpoint.
+
+From a solo pause screen, press **Right** to change brightness, sound, music, auto sleep or sleep immediately. Use the Resume row where Right normally changes a gameplay option. In portrait Tetris use the console's normal landscape Right button. B returns to pause. Sleep ends a Switchback run. Game Boy uses cartridge saves. The same shortcuts are available under **System → Quick settings**.
+
+### Statistics
+
+Use Left/Right to page through total time, per-game playtime, wireless results, eight milestones, the five most recent named players, and high scores. Up/Down scrolls longer lists. Playtime excludes menus and paused games. Statistics start on v5 and save on play transitions, at sleep and every two minutes during long sessions. Switching power off abruptly can lose the last interval. Co-op room clears count separately from competitive results.
+
+Play Together exchanges console names and personal bests for Snake, Tetris, Breakout, Invaders and Micro Motorways locally. The statistics page compares the highest visiting score with your own for each title. The lobby's win counts last for the current group.
+
+### Firmware editions
+
+Run `python3 tools/build_doom.py --display tft --without-doom --edition standard` here. Use `--edition arcade` for native games only. Standard includes Game Boy and Game Boy Color. Complete includes SNES as well. These builds use the same flash offsets. Switching editions does not require erasing NVS or cartridge partitions. The script checks the image against the actual 1,351,680-byte partition before upload. Avoid flashing a padded 4 MiB merged image over existing data.
+
+To edit the local ROM upload page, change `tools/cartridge.html`, then run `python3 tools/pack_upload.py` before building. The console serves the compressed page directly.
+
+## Hardware and earlier releases
+
 ESP32-S3 SuperMini with a 128×64 SSD1306 I²C OLED and six buttons.
 Short piezo sound effects use **GPIO4 through the existing 220-ohm R1**.
 Open **System → Settings → Mute** to turn all effects off or on. Mute is the

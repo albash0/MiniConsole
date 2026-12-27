@@ -18,7 +18,7 @@ bool render() {
     TFTUI::heading("SNES PAUSED");
     for (int i = pauseTop; i < pauseTop + 4 && i < PauseCount; ++i)
       row(44 + (i - pauseTop) * 22, PauseRows[i], i == 3 ? Mappings[mapping] : nullptr, i == pauseChoice);
-    footer(pauseChoice == 3 ? "L/R: BUTTON MAP    B: RESUME" : "A: SELECT    B: RESUME");
+    footer(pauseChoice == 3 ? "L/R: BUTTON MAP    B: RESUME" : "A: SELECT   RIGHT: QUICK   B: RESUME");
   } else {
     TFTUI::heading("SNES");
     if (SnesApp::cart.size) {

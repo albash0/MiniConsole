@@ -1,7 +1,7 @@
 #ifdef MINICONSOLE_TFT114
 #include "RomUpload.h"
 #include "Cartridge.h"
-#ifndef MINICONSOLE_LEGACY_DOOM
+#if defined(MINICONSOLE_ENABLE_SNES) && !defined(MINICONSOLE_LEGACY_DOOM)
 #include "SnesCartridge.h"
 #endif
 #include <esp_event.h>
@@ -20,43 +20,8 @@ esp_netif_t *accessPoint;
 bool wifiInitialized, snesMode;
 char ssid[23], pass[11];
 
-constexpr char Page[] = R"HTML(<!doctype html>
-<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Pocket Arcade · ROM upload</title>
-<style>
-:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#101724;color:#f0f4fa;font:16px system-ui}
-main{border:1px solid #35465e;border-radius:14px;background:#1c2636;margin:10vh auto;padding:24px;max-width:min(440px,92vw)}
-h1{font-size:1.5rem;margin:0 0 12px}p{color:#bfccdc;line-height:1.5}
-button,input,progress{margin:9px 0;width:100%}button{border:0;border-radius:8px;background:#a8e19f;color:#10251a;padding:12px;font:700 1rem system-ui}
-#status{min-height:3em}
-</style><main><h1 id="title">Upload a Game Boy ROM</h1>
-<p id="formats">Choose a .gb or .gbc file up to 512 KiB. A successful upload replaces the cartridge in the console.</p>
-<form id="form"><label for="rom">ROM file</label><input id="rom" type="file" accept=".gb,.gbc" required>
-<button id="upload">Upload ROM</button></form><progress id="bar" hidden max="100" value="0"></progress>
-<p id="status" role="status"></p></main>
-<script>
-const form=document.querySelector('#form'), rom=document.querySelector('#rom'), button=document.querySelector('#upload'),
-bar=document.querySelector('#bar'), statusMessage=document.querySelector('#status');
-const snes=location.search==='?snes';
-if(snes){
-document.querySelector('#title').textContent='Upload a SNES ROM';
-document.querySelector('#formats').textContent='Choose an uncompressed .sfc or .smc file up to 2 MiB. A successful upload replaces the SNES cartridge.';
-rom.accept='.sfc,.smc';
-}
-form.onsubmit=(ev)=>{
-ev.preventDefault(); const file=rom.files[0];
-const suffix=snes?/\.(sfc|smc)$/i:/\.(gb|gbc)$/i;
-if(!file || !suffix.test(file.name) || file.size>(snes?2097664:524288)){
-statusMessage.textContent=snes?'Choose an uncompressed .sfc or .smc file up to 2 MiB.':'Choose an uncompressed .gb or .gbc file up to 512 KiB.';return;}
-const req=new XMLHttpRequest(); req.open('POST','/rom');
-req.setRequestHeader('Content-Type','application/octet-stream'); req.setRequestHeader('X-ROM-Upload','1');
-button.disabled=true; bar.hidden=false; bar.value=0; statusMessage.textContent='Uploading…';
-req.upload.onprogress=(event)=>{if(event.lengthComputable)bar.value=100*event.loaded/event.total;if(bar.value===100)statusMessage.textContent='Writing cartridge…';};
-req.onload=()=>{statusMessage.textContent=req.responseText;};
-req.onerror=()=>{statusMessage.textContent='Connection lost. Rejoin the console Wi-Fi and try again.';};
-req.onloadend=()=>{button.disabled=false;bar.hidden=true;}; req.send(file);
-};
-</script></html>)HTML";
+// The browser decompresses the upload UI, keeping it out of controller RAM.
+#include "UploadPage.h"
 
 esp_err_t indexPage(httpd_req_t *request) {
   httpd_resp_set_type(request, "text/html; charset=utf-8");
@@ -66,7 +31,8 @@ esp_err_t indexPage(httpd_req_t *request) {
     httpd_resp_set_hdr(request, "Location", "/?snes");
     return httpd_resp_send(request, nullptr, 0);
   }
-  return httpd_resp_send(request, Page, sizeof(Page) - 1);
+  httpd_resp_set_hdr(request, "Content-Encoding", "gzip");
+  return httpd_resp_send(request, reinterpret_cast<const char *>(Page), sizeof(Page));
 }
 esp_err_t reply(httpd_req_t *request, const char *code, const char *message) {
   httpd_resp_set_status(request, code);
@@ -78,7 +44,7 @@ esp_err_t acceptRom(httpd_req_t *request) {
   if (httpd_req_get_hdr_value_str(request, "X-ROM-Upload", upload, sizeof(upload)) != ESP_OK ||
       upload[0] != '1') return reply(request, "403 Forbidden", "Use the console upload page.");
   size_t bytes = request->content_len;
-#ifndef MINICONSOLE_LEGACY_DOOM
+#if defined(MINICONSOLE_ENABLE_SNES) && !defined(MINICONSOLE_LEGACY_DOOM)
   if (snesMode) {
     const char *error = SnesCartridge::install(bytes, [](void *context, uint8_t *out, size_t count) {
       return httpd_req_recv(static_cast<httpd_req_t *>(context), reinterpret_cast<char *>(out), count);

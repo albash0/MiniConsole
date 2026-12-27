@@ -387,7 +387,7 @@ bool lobby(uint32_t now) {
   c().fillScreen(TFTUI::BG);
   if (page==Choose) {
     TFTUI::heading("SWITCHBACK SPRINT");
-    constexpr const char *Modes[ModeCount] = {"Time Trial", "Endless", "Host Race", "Join Race", "Garage"};
+    constexpr const char *Modes[ModeCount] = {"Time Trial", "Endless", "Host Race", "Join Race", "Challenges", "Garage"};
     const bool trackPicker = selected == Solo || selected == Host;
     const char *detail = trackPicker ? terrainName(course(selectedCourse).terrain) :
                          selected == Garage ? carSpec(selectedCar).name : nullptr;
@@ -466,9 +466,39 @@ void queueRivals(Scene &scene, Trial (&views)[MaxRacers], const RaceSession &mat
   }
 }
 
+void challengeMenu() {
+  using namespace SwitchbackApp;
+  TFTUI::usePalette(menuTheme);
+  c().fillScreen(TFTUI::BG);
+  TFTUI::heading("COURSE CHALLENGE");
+  if (page == ChallengeMenu) {
+    TFTUI::row(57, "New course", nullptr, !enterCode);
+    TFTUI::row(82, "Enter code", nullptr, enterCode);
+    TFTUI::center(105, "Same route and car on every console", TFTUI::MUTED, nullptr);
+    TFTUI::footer("A: OPEN   B: BACK");
+    return;
+  }
+
+  for (uint8_t i = 0; i < CodeLength; ++i) {
+    constexpr int Width = 30;
+    const int x = 15 + i * 36;
+    const bool active = i == codeDigit;
+    c().fillRoundRect(x, 41, Width, 33, 4, TFTUI::PANEL);
+    c().drawRoundRect(x, 41, Width, 33, 4, active ? TFTUI::ACCENT : TFTUI::BORDER);
+    const char digit[] = {code[i], '\0'};
+    TFTUI::text(x + 11, 64, digit, TFTUI::TEXT, &FreeSansBold9pt7b);
+  }
+  Challenge decoded;
+  if (invalidCode) TFTUI::center(92, "Check all six characters", TFTUI::AMBER);
+  else if (readCode(code, decoded)) TFTUI::center(92, carSpec(decoded.car).name, TFTUI::TEXT);
+  TFTUI::center(110, "L/R: DIGIT   UP/DOWN: CHANGE", TFTUI::MUTED, nullptr);
+  TFTUI::footer("A: RACE   B: BACK");
+}
+
 void endlessRun(uint32_t now) {
   using namespace SwitchbackApp;
   const Trial &race = endless.car;
+  const bool shared = page == ChallengeRun;
   const Camera cam(race);
   const Terrain terrain = endless.terrain();
   const auto &palette = paint(terrain);
@@ -515,13 +545,16 @@ void endlessRun(uint32_t now) {
   }
 
   c().fillRect(0, 123, 240, 12, Dark);
-  if (!race.started) TFTUI::small(6,126,"A: GAS    CHECKPOINTS ADD TIME",White);
+  if (!race.started) {
+    TFTUI::small(6,126,shared ? "A: GAS   CODE" : "A: GAS    CHECKPOINTS ADD TIME",White);
+    if (shared) TFTUI::small(94,126,code,Aqua);
+  }
   else if (endless.checkpoints && now - checkpointAt < 1100 && endless.lastBonus) {
     snprintf(label, sizeof(label), "+%lu.%lu S", static_cast<unsigned long>(endless.lastBonus / 1000),
              static_cast<unsigned long>(endless.lastBonus / 100 % 10));
     TFTUI::small(6, 126, label, Gold);
   } else {
-    snprintf(label, sizeof(label), "BEST %lu M", static_cast<unsigned long>(distanceRecord));
+    snprintf(label, sizeof(label), "BEST %lu M", static_cast<unsigned long>(shared ? challengeBest : distanceRecord));
     TFTUI::small(6, 126, label, Aqua);
   }
   if (race.started) {
@@ -533,10 +566,12 @@ void endlessRun(uint32_t now) {
     c().fillRoundRect(32, 36, 176, 72, 6, Dark);
     c().drawRoundRect(32, 36, 176, 72, 6, Aqua);
     TFTUI::center(56, paused ? "PAUSED" : newRecord ? "NEW BEST" : "TIME'S UP", Gold, &FreeSansBold9pt7b);
-    snprintf(label, sizeof(label), "%lu m", static_cast<unsigned long>(endless.metres()));
+    if (shared && !paused)
+      snprintf(label, sizeof(label), "%lu m  /  %s", static_cast<unsigned long>(endless.metres()), code);
+    else snprintf(label, sizeof(label), "%lu m", static_cast<unsigned long>(endless.metres()));
     TFTUI::center(77, label, White);
     if (paused) {
-      TFTUI::center(89, "A / DOWN: RESUME", White, nullptr);
+      TFTUI::center(89, "A: RESUME   RIGHT: QUICK", White, nullptr);
       TFTUI::center(99, "UP: RESTART   B: BACK", White, nullptr);
     } else TFTUI::center(94, "A: RACE AGAIN    B: BACK", White, nullptr);
   }
@@ -547,7 +582,8 @@ bool render(uint32_t now) {
   using namespace SwitchbackApp;
   c().setRotation(flipped ? 2 : 0);
   if (page == GaragePage) { SwitchbackUI::garage(); return true; }
-  if (page == Endurance) { endlessRun(now); return true; }
+  if (page == ChallengeMenu || page == ChallengeCode) { challengeMenu(); return true; }
+  if (page == Endurance || page == ChallengeRun) { endlessRun(now); return true; }
   if (page != TimeTrial && lobby(now)) return true;
   const bool online=page==Wireless;
   const Driver *local=online && match.room.local<MaxRacers ? &match.race.players[match.room.local] : nullptr;
@@ -581,6 +617,11 @@ bool render(uint32_t now) {
   }
   Trial rivalViews[MaxRacers];
   if (online) queueRivals(scene,rivalViews,match,now);
+  else if (trial.started && !trial.finished && ghost.view(trial.elapsed, rivalViews[0])) {
+    const Point delta = rivalViews[0].car - race.car;
+    if (dot(delta, delta) > 36)
+      scene.add(Prop::Car, rivalViews[0].car, 0x9DB7, track.terrain, &rivalViews[0]);
+  }
   scene.add(Prop::Car,race.car,online?DriverColor[match.room.local]:carSpec(race.carId).paint,track.terrain,&race);
   scene.draw();
 
@@ -638,9 +679,12 @@ bool render(uint32_t now) {
     timeText(time,trial.elapsed);
     TFTUI::center(76,time,White);
     if (paused) {
-      TFTUI::center(89,"A / DOWN: RESUME",White,nullptr);
+      TFTUI::center(89,"A: RESUME   RIGHT: QUICK",White,nullptr);
       TFTUI::center(99,"UP: RESTART   B: BACK",White,nullptr);
-    } else TFTUI::center(92,"A: RACE AGAIN    B: BACK",White,nullptr);
+    } else {
+      if (newGhost) TFTUI::center(88, "GHOST SAVED", Aqua, nullptr);
+      TFTUI::center(newGhost ? 101 : 92, "A: RACE AGAIN    B: BACK", White, nullptr);
+    }
   }
   return true;
 }

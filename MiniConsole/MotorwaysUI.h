@@ -114,7 +114,7 @@ void pause(){
     const char *value=i==1?MOTOR_TOOLS[motorways.tool]:i==2?(motorways.systemTheme?"System":"Classic"):nullptr;
     if(value)text(224-TFTUI::textWidth(value),y,value,selected?TFTUI::ACCENT:TFTUI::TEXT);
   }
-  TFTUI::footer(motorPauseItem==1||motorPauseItem==2?"LEFT / RIGHT: CHANGE  A: CYCLE":"A: SELECT      B: HOME");
+  TFTUI::footer(motorPauseItem==1||motorPauseItem==2?"LEFT / RIGHT: CHANGE  A: CYCLE":"A: SELECT   RIGHT: QUICK   B: HOME");
 }
 void reward(){
   useGamePalette();c().fillScreen(TFTUI::BG);c().fillRoundRect(8,5,224,125,8,TFTUI::BG);c().drawRoundRect(8,5,224,125,8,TFTUI::ACCENT);

@@ -14,7 +14,9 @@ SOURCE = ROOT / "installer"
 DEFAULT_OUTPUT = SOURCE / "dist"
 MARKER = b"MCPRESETv1::DATA" + bytes(20)
 BUNDLES = [
-    ("tft-full", "TFT library", "tft", True),
+    ("tft-full", "TFT Complete", "tft", True),
+    ("tft-standard", "TFT Standard", "tft", True),
+    ("tft-arcade", "TFT Arcade", "tft", False),
     ("oled-full", "OLED library", "oled", False),
 ]
 
@@ -63,6 +65,10 @@ def package(builds, archives, output, boot_app):
         bundles = {}
         for slug, title, screen, gb in BUNDLES:
             folder = release_builds / slug
+            if release_version.startswith("v4.") and slug in ("tft-standard", "tft-arcade"):
+                continue
+            if release_version.startswith("v4.") and slug == "tft-full":
+                title = "TFT library"
             if (folder / "MiniConsole.ino.partitions.bin").read_bytes() != reference:
                 raise SystemExit(f"{release_version} {slug}: partition layout differs")
             app = folder / "MiniConsole.ino.bin"
@@ -73,7 +79,7 @@ def package(builds, archives, output, boot_app):
             boot = install_file(folder / "MiniConsole.ino.bootloader.bin", dest / "bootloader.bin")
             binary = install_file(app, dest / "app.bin")
             bundles[slug] = {
-                "title": title, "display": screen, "snes": screen == "tft", "gameBoy": gb,
+                "title": title, "display": screen, "snes": slug == "tft-full", "gameBoy": gb,
                 "firmwareVersion": release_version,
                 "app": entry(binary, output, "Application image"),
                 "bootloader": entry(boot, output, "Bootloader"),
@@ -100,7 +106,8 @@ def main():
     args = parser.parse_args()
     if not args.from_builds:
         for slug, _, screen, gb in BUNDLES:
-            flags = ["--without-doom"] + ([] if gb else ["--without-game-boy"])
+            edition = {"tft-full": "complete", "tft-arcade": "arcade"}.get(slug, "standard")
+            flags = ["--without-doom", "--edition", edition] + ([] if gb else ["--without-game-boy"])
             subprocess.run([sys.executable, str(ROOT / "MiniConsole/tools/build_doom.py"),
                             "--display", screen, "--build-dir", str(args.build_root / slug), *flags],
                            cwd=ROOT, check=True)

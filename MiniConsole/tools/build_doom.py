@@ -13,7 +13,10 @@ bench.add_argument("--bench", action="store_true", help="enable the arcade and R
 bench.add_argument("--crown-bench", action="store_true", help="enable the Pocket Crown USB diagnostics")
 parser.add_argument("--door-debug", action="store_true", help="trace Doom Use input and door line traversal over USB")
 parser.add_argument("--display", choices=("oled", "tft"), default="oled", help="display hardware profile")
+parser.add_argument("--breakout-p3", action="store_true", help="use the P3 TFT carrier pin mapping and battery gauge")
 parser.add_argument("--without-doom", action="store_true", help="omit Doom from the application")
+parser.add_argument("--edition", choices=("standard", "arcade", "complete"), default="standard",
+                    help="TFT firmware: native + GB, native only, or native + GB + SNES (size checked)")
 parser.add_argument("--without-game-boy", action="store_true", help="omit the TFT Game Boy emulator")
 parser.add_argument("--name", help="default console name, up to 10 letters, digits, spaces, dashes or underscores")
 local_asset = workspace / "DiablitoS3OLED/build-artifacts/doom1.whd"
@@ -21,8 +24,13 @@ parser.add_argument("--asset-file", type=Path, default=local_asset if local_asse
 parser.add_argument("--fetch-assets", action="store_true", help="download and verify the upstream Doom shareware data")
 parser.add_argument("--build-dir", type=Path)
 args = parser.parse_args()
+if args.breakout_p3 and args.display != "tft":
+    parser.error("--breakout-p3 requires --display tft")
 if args.build_dir is None:
-    args.build_dir = Path(tempfile.gettempdir()) / ("miniconsole-tft114-build" if args.display == "tft" else "miniconsole-doom-build")
+    build_name = "miniconsole-tft114-build" if args.display == "tft" else "miniconsole-doom-build"
+    if args.breakout_p3:
+        build_name = "miniconsole-tft114-p3-build"
+    args.build_dir = Path(tempfile.gettempdir()) / build_name
 if args.assets and not args.port:
     parser.error("--assets requires --port")
 if args.without_doom and (args.assets or args.door_debug):
@@ -52,10 +60,12 @@ if args.assets and (not asset.is_file() or hashlib.sha256(asset.read_bytes()).he
 # the image size does not depend on where the repository was checked out.
 cflags = f'-fms-extensions -Wno-error -w "-fmacro-prefix-map={workspace}=."'
 if args.display == "tft": cflags += " -DMINICONSOLE_TFT114=1"
+if args.breakout_p3: cflags += " -DMINICONSOLE_BREAKOUT_P3=1"
 if args.door_debug: cflags += " -DMINICONSOLE_DOOR_DIAGNOSTICS=1"
 if args.without_doom: cflags += " -DMINICONSOLE_NO_DOOM=1"
 # Keep the dedicated radio diagnostics within the application partition.
-if args.without_game_boy or args.crown_bench: cflags += " -DMINICONSOLE_NO_GAME_BOY=1"
+if args.edition == "complete" and args.display == "tft": cflags += " -DMINICONSOLE_ENABLE_SNES=1"
+if args.without_game_boy or args.crown_bench or args.edition == "arcade": cflags += " -DMINICONSOLE_NO_GAME_BOY=1"
 cflags += " -DRIGHTSHIFT_IS_SAR -DFAST_LSB_WORD_ACCESS -DNO_ZERO_LUT"
 cppflags = cflags + " -flto -Wno-narrowing -Wno-register"
 if args.bench or args.crown_bench:
@@ -73,6 +83,7 @@ binary = args.build_dir / "MiniConsole.ino.bin"
 image = binary.read_bytes()
 if len(image) > factory_capacity:
     raise SystemExit(f"Application image is {len(image)} bytes, exceeding the {factory_capacity}-byte factory partition")
+print(f"{args.edition}: {len(image):,} bytes, {factory_capacity-len(image):,} free")
 print("Application SHA-256:", hashlib.sha256(image).hexdigest(), flush=True)
 if args.port:
     subprocess.run([cli, "upload", "--fqbn", fqbn, "--port", args.port,

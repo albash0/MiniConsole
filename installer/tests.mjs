@@ -27,6 +27,17 @@ test("preset editing data round-trips and selects the right hardware build", asy
   assert.throws(() => readPresets({version:1, presets:[duplicate, duplicate]}), /different title/);
 });
 
+test("v5 selects the smallest compatible edition and retains v4 fallback", () => {
+  for (const [games, key] of [[["snake"], "tft-arcade"], [["game-boy"], "tft-standard"],
+                             [["snes"], "tft-full"], [["snes","game-boy"], "tft-full"]]) {
+    assert.equal(bundleFor("tft", games, catalog.bundles), key);
+    assert.equal(bundleFor("tft", games, catalog.archives["v4.9.4"]), "tft-full");
+    assert.equal(bundleFor("oled", games, catalog.bundles), "oled-full");
+    assert.equal(catalog.bundles[key].snes, key === "tft-full");
+    assert.equal(catalog.bundles[key].gameBoy, key !== "tft-arcade");
+  }
+});
+
 for (const [key, bundle] of Object.entries(catalog.bundles)) {
   test(key + " firmware digest and customization", async () => {
     const original = new Uint8Array(await readFile(new URL(bundle.app.path, dist)));
@@ -64,8 +75,8 @@ test("updates use compatible layout and leave other partitions alone", async () 
 });
 
 test("v4.7 game IDs, retired-preset migration and wireless entries", () => {
-  assert.equal(catalog.firmwareVersion,"v4.9.4");
-  assert.equal(Object.keys(catalog.bundles).length,2);
+  assert.equal(catalog.firmwareVersion,"v5.0.0");
+  assert.equal(Object.keys(catalog.bundles).length,4);
   assert.deepEqual(cleanPreset({title:"Old",games:["doom","crown"]}).games,["snes","partners"]);
   assert.throws(() => cleanPreset({title:"OLED",display:"oled",games:["snes","game-boy"]}));
   assert.ok(!catalog.doomAsset);
@@ -95,7 +106,7 @@ test("Switchback Sprint is selectable on TFT only", async () => {
 
 
 test("archived versions prepare the selected TFT or OLED image for update and first install", async () => {
-  assert.deepEqual(Object.keys(catalog.archives), ["v4.9.3", "v4.8.8", "v4.8.2", "v4.8", "v4.7.2", "v4.7.1", "v4.7"]);
+  assert.deepEqual(Object.keys(catalog.archives), ["v4.9.4", "v4.9.3", "v4.8.8", "v4.8.2", "v4.8", "v4.7.2", "v4.7.1", "v4.7"]);
   const load = (ref) => readFile(new URL(ref.path, dist)).then((bytes) => new Uint8Array(bytes));
   for (const [version, builds] of Object.entries(catalog.archives)) {
     assert.deepEqual(Object.keys(builds), ["tft-full", "oled-full"]);

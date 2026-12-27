@@ -17,7 +17,7 @@ bool renderEmulator() {
   } else if (screen == GB_PAUSE) {
     TFTUI::heading("GAME BOY PAUSED");
     for (int i = 0; i < 4; ++i) row(46 + i * 19, emulatorPauseRows[i], nullptr, emulatorPauseChoice == i);
-    footer(EmulatorApp::message() ? EmulatorApp::message() : "A: SELECT        B: RESUME");
+    footer(EmulatorApp::message() ? EmulatorApp::message() : "A: SELECT   RIGHT: QUICK   B: RESUME");
   } else {
     TFTUI::heading("GAME BOY");
     const auto &cart = EmulatorApp::cartridge();

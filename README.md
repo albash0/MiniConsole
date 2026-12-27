@@ -1,6 +1,13 @@
 # MiniConsole
 
-**Latest firmware: v4.9.4.** Set the inactivity timer in **System → Settings → Auto sleep**.
+**Latest firmware · [v5.0.0](MiniConsole/README.md)**
+
+On the original TFT, open **System → Play Together** to host a group or join friends.
+You can switch games between rounds, compare scores in Statistics, keep separate
+saved runs and adjust brightness from pause. The installer selects Arcade,
+Standard or Complete based on your emulator choices.
+
+Set the inactivity timer in **System → Settings → Auto sleep**.
 Press A to wake the console. [Open the USB web installer](https://albash0.github.io/MiniConsole/).
 Switchback Sprint on TFT adds redesigned Cliff Road and Floodway Time Trials,
 four cars with different handling, and a more demanding Endless mode.
@@ -9,7 +16,7 @@ to set the channel, try Long Range mode, or compare RSSI and packet loss in Link
 
 Includes the expanded trail game, refreshed card interface and 2–5-player card
 multiplayer. Pocket Partners and the card game now share the Crown/Caboose-derived
-wireless room engine. All peers should use v4.8. Pocket Partners now supports 2–4 consoles and 32 rooms, with repaired world snapshots and input handling. SNES replaces Doom on TFT;
+wireless room engine. Use the same firmware version on all consoles. Pocket Partners now supports 2–4 consoles and 32 rooms, with repaired world snapshots and input handling. TFT Complete includes SNES.
 Pocket Crown and Caboose are retired from the menu. [Current firmware guide](MiniConsole/README.md).
 
 

@@ -10,10 +10,17 @@
 #include "ConsoleTFT114.h"
 #include "UITheme.h"
 #include "SnakeMotion.h"
+#ifndef MINICONSOLE_HOST_TEST
+#include <driver/gpio.h>
+#include <esp_timer.h>
+#include "TFTButtonQueue.h"
+#endif
 #if !defined(MINICONSOLE_HOST_TEST) && !defined(MINICONSOLE_LEGACY_DOOM)
+#ifdef MINICONSOLE_ENABLE_SNES
 #define MINICONSOLE_SNES 1
 #include "src/emulation/SnesApp.h"
 #include "src/emulation/RomUpload.h"
+#endif
 #endif
 #if !defined(MINICONSOLE_HOST_TEST) && !defined(MINICONSOLE_NO_GAME_BOY)
 #define MINICONSOLE_GAME_BOY 1
@@ -49,9 +56,24 @@ static_assert(BattleRadio::MAX_PACKET>=240,"Shared room packets fit the radio qu
 #endif
 
 constexpr int OLED_SDA = 9, OLED_SCL = 8;
-constexpr char FIRMWARE_VERSION[] = "v4.9.4";
+// The dual-emulator edition keeps boot, heartbeat and error diagnostics.
+// Do not spend the remaining flash or serial time on per-game telemetry.
+#if defined(MINICONSOLE_SNES) && !defined(MINICONSOLE_USB_BENCH)
+#define GAME_LOG(...) ((void)0)
+#else
+#define GAME_LOG(...) Serial.printf(__VA_ARGS__)
+#endif
+constexpr char FIRMWARE_VERSION[] = "v5.0.0";
 enum SystemItem : uint8_t {
-  SYSTEM_SETTINGS, SYSTEM_CONTROLS, SYSTEM_BUTTON_TEST, SYSTEM_WIRELESS, SYSTEM_LIGHTS, SYSTEM_ITEM_COUNT
+  SYSTEM_SETTINGS,
+#ifdef MINICONSOLE_TFT114
+  SYSTEM_HUB, SYSTEM_SAVES, SYSTEM_STATS, SYSTEM_QUICK,
+#endif
+  SYSTEM_CONTROLS, SYSTEM_BUTTON_TEST, SYSTEM_WIRELESS, SYSTEM_LIGHTS,
+#ifdef MINICONSOLE_TFT114
+  SYSTEM_SLEEP,
+#endif
+  SYSTEM_ITEM_COUNT
 };
 enum Key : uint8_t { A, B, UP, RIGHT, LEFT, DOWN, KEY_COUNT };
 #ifdef MINICONSOLE_TFT114
@@ -139,7 +161,7 @@ enum Screen : uint8_t {
 #endif
   , CONSOLE_NAME, LIGHT_APP, SALVAGE_SCREEN, DECORATIVE_SCREEN
 #ifdef MINICONSOLE_TFT114
-  , RACE_SCREEN
+  , RACE_SCREEN, LIBRARY_CATALOG, GROUP_SCREEN, SAVE_BROWSER, STATISTICS
 #endif
   , WIRELESS_LINK
 };
@@ -337,7 +359,7 @@ bool portraitScreen() { return (screen >= BLOCKS_READY && screen <= BLOCKS_OVER)
 uint8_t settingsCount() {
   uint8_t count = goingOut ? 8 : 7;
 #ifdef MINICONSOLE_TFT114
-  count += 2;
+  count += 3;
 #endif
   return count;
 }
@@ -352,6 +374,9 @@ int8_t consoleNameSettingItem() {
   return settingsCount() - (gameThemeSettingItem() < 0 ? 3 : 4);
 }
 uint8_t autoSleepSettingItem() { return consoleNameSettingItem() - 1; }
+#ifdef MINICONSOLE_TFT114
+uint8_t brightnessSettingItem() { return autoSleepSettingItem() - 1; }
+#endif
 uint8_t musicSettingItem() { return settingsCount()-2; }
 uint8_t muteSettingItem() { return settingsCount()-1; }
 
@@ -403,7 +428,7 @@ bool applyTheme() {
      !UITheme::decode(verify,sizeof(verify),checked)||!UITheme::equal(checked,pendingTheme)) {
     appearanceSaveFailed=true;return false;
   }
-  menuTheme=pendingTheme;Serial.printf("Appearance saved: %s\n",UITheme::name(menuTheme.preset));return true;
+  menuTheme=pendingTheme;GAME_LOG("Appearance saved: %s\n",UITheme::name(menuTheme.preset));return true;
 }
 #endif
 
@@ -465,7 +490,7 @@ bool saveGoingOut(bool enabled, uint32_t count) {
     return false;
   }
   goingOut = enabled; drinkCount = count; counterSaveFailed = false;
-  Serial.printf("Going Out: %s drinks=%lu\n", enabled ? "ON" : "OFF", (unsigned long)count);
+  GAME_LOG("Going Out: %s drinks=%lu\n", enabled ? "ON" : "OFF", (unsigned long)count);
   return true;
 }
 
@@ -477,7 +502,7 @@ bool saveDrinkGoal(uint8_t goal) {
     return false;
   }
   drinkGoal = goal; goalSaveFailed = false;
-  Serial.printf("Drink goal: %u\n", drinkGoal);
+  GAME_LOG("Drink goal: %u\n", drinkGoal);
   return true;
 }
 
@@ -525,10 +550,44 @@ void handleDrinkCounter(uint32_t now) {
 #if defined(MINICONSOLE_SNES) && defined(MINICONSOLE_USB_BENCH)
 bool snesProbeRequested = false;
 #endif
+#if defined(MINICONSOLE_TFT114) && !defined(MINICONSOLE_HOST_TEST)
+static_assert(KEY_COUNT == TFTInput::KeyCount, "Sampler covers all console buttons");
+TFTInput::Queue tftButtons;
+portMUX_TYPE tftButtonLock = portMUX_INITIALIZER_UNLOCKED;
+esp_timer_handle_t tftButtonTimer = nullptr;
+
+static void sampleTFTButtons(void *) {
+  uint8_t mask = 0;
+  for (uint8_t i = 0; i < KEY_COUNT; ++i)
+    if (!gpio_get_level(static_cast<gpio_num_t>(BUTTON_PINS[i]))) mask |= 1u << i;
+  const uint32_t now = millis();
+  portENTER_CRITICAL(&tftButtonLock);
+  tftButtons.sample(mask, now);
+  portEXIT_CRITICAL(&tftButtonLock);
+}
+
+void startTFTButtonSampler() {
+  esp_timer_create_args_t config{};
+  config.callback = sampleTFTButtons;
+  config.name = "buttons";
+  config.skip_unhandled_events = true;
+  if (esp_timer_create(&config, &tftButtonTimer) != ESP_OK) return;
+  if (esp_timer_start_periodic(tftButtonTimer, 2000) != ESP_OK) {
+    esp_timer_delete(tftButtonTimer);
+    tftButtonTimer = nullptr;
+  }
+}
+#endif
+
 void pollButtons(uint32_t now) {
   if (wakeButtonsPending) {
     for (uint8_t pin : BUTTON_PINS) if (digitalRead(pin) == LOW) return;
     wakeButtonsPending = false;
+#if defined(MINICONSOLE_TFT114) && !defined(MINICONSOLE_HOST_TEST)
+    portENTER_CRITICAL(&tftButtonLock);
+    tftButtons.reset(); // A wakes the console, then the player releases it.
+    portEXIT_CRITICAL(&tftButtonLock);
+#endif
   }
 #if defined(MINICONSOLE_USB_BENCH) && !defined(MINICONSOLE_HOST_TEST)
   static uint32_t injectedUntil[KEY_COUNT];
@@ -561,6 +620,40 @@ void pollButtons(uint32_t now) {
       if(c=='?'&&battleMode)Serial.printf("BATTLE phase=%u host=%u paired=%u ready=%u peerReady=%u session=%lu seed=%lu pending=%u sent=%lu outcome=%u\n",battle.phase,battle.host,battle.paired,battle.ready,battle.peerReady,(unsigned long)battle.session,(unsigned long)battle.seed,battle.pending,(unsigned long)battle.sent,battle.outcome);
       if (key && *key) injectedUntil[key - keys] = now + 140;
     }
+  }
+#endif
+#if defined(MINICONSOLE_TFT114) && !defined(MINICONSOLE_HOST_TEST)
+  if (tftButtonTimer) {
+    static uint8_t sampledHeld = 0;
+    TFTInput::Edge edge;
+    portENTER_CRITICAL(&tftButtonLock);
+    const bool haveEdge = tftButtons.take(edge);
+    const uint8_t raw = tftButtons.raw;
+    portEXIT_CRITICAL(&tftButtonLock);
+    if (haveEdge) sampledHeld = edge.held;
+    for (int i = 0; i < KEY_COUNT; ++i) {
+      Button &button = buttons[i];
+      const uint8_t bit = 1u << i;
+      bool held = sampledHeld & bit;
+      button.raw = raw & bit;
+#if defined(MINICONSOLE_USB_BENCH)
+      if (screen != DOOM_RUNNING && int32_t(injectedUntil[i] - now) > 0) held = button.raw = true;
+#endif
+      button.pressed = held && !button.held;
+      button.held = held;
+      button.repeated = false;
+      if (button.pressed) {
+        button.heldAt = haveEdge && int32_t(now - edge.at) >= 0 ? edge.at : now;
+        button.repeatAt = now + 220;
+#if defined(MINICONSOLE_USB_BENCH)
+        Serial.printf("Button %s (GPIO%u)\n", KEY_NAMES[i], BUTTON_PINS[i]);
+#endif
+      } else if (held && int32_t(now - button.repeatAt) >= 0) {
+        button.repeated = true;
+        button.repeatAt = now + 50;
+      }
+    }
+    return;
   }
 #endif
   for (int i = 0; i < KEY_COUNT; ++i) {
@@ -602,25 +695,56 @@ uint32_t boundedAge(uint32_t now, uint32_t then, uint32_t limit) {
 
 uint32_t clearAnimationDuration();
 
-bool loadCheckpoint() {
+bool readCheckpoint(const char *key) {
   checkpointAvailable = false;
   if (!storageReady) return false;
-  size_t size = prefs.getBytesLength("suspend");
+  size_t size = prefs.getBytesLength(key);
   if (!size) return false;
-  if (size > SuspendSave::CAPACITY || prefs.getBytes("suspend", checkpointBytes, size) != size ||
+  if (size > SuspendSave::CAPACITY || prefs.getBytes(key, checkpointBytes, size) != size ||
       !SuspendSave::decode(checkpointBytes, size, checkpoint)) {
     Serial.println("Checkpoint invalid or incompatible; ignored");
     return false;
   }
   checkpointAvailable = true;
-  Serial.printf("Checkpoint ready: game=%s bytes=%u\n", GAME_NAMES[checkpointGame()], unsigned(size));
+  GAME_LOG("Checkpoint ready: game=%s bytes=%u\n", GAME_NAMES[checkpointGame()], unsigned(size));
   return true;
 }
 
+// The v4 slot stays readable by earlier firmware. Before another title takes
+// the slot, copy the existing checksum-protected record into its own key.
+const char *archiveKey(uint8_t id) {
+  switch(id) {
+    case SNAKE: return "saveSnake";
+    case BLOCKS: return "saveBlocks";
+    case BREAKOUT: return "saveBreak";
+    case INVADERS: return "saveInvade";
+    case SOKOBAN: return "saveSoko";
+    case MOTORWAYS: return "saveRoads";
+    case PineDivide::SaveId: return "saveTrail";
+    default: return nullptr;
+  }
+}
+bool loadCheckpoint() { return readCheckpoint("suspend"); }
+bool loadGameSave(uint8_t id) {
+  if (loadCheckpoint() && checkpoint.gameId == id) return true;
+  const char *key = archiveKey(id);
+  checkpointAvailable = key && readCheckpoint(key) && checkpoint.gameId == id;
+  return checkpointAvailable;
+}
+bool preserveOtherSave(uint8_t id) {
+  if (!loadCheckpoint() || checkpoint.gameId == id) return true;
+  const char *key = archiveKey(checkpoint.gameId);
+  const size_t n = prefs.getBytesLength("suspend");
+  const uint8_t previous = checkpoint.gameId;
+  return key && n && n<=sizeof(checkpointBytes) && prefs.putBytes(key,checkpointBytes,n)==n &&
+         readCheckpoint(key) && checkpoint.gameId==previous;
+}
 void clearCheckpoint() {
   pauseSaved = false;
-  // A different game keeps the previous checkpoint until it is itself paused.
-  if (checkpointAvailable && checkpoint.gameId != checkpointId(menuItem)) return;
+  const char *key=archiveKey(checkpointId(menuItem));
+  if(!key || !storageReady)return;
+  if(prefs.getBytesLength(key) && !prefs.remove(key))Serial.println("Archive removal failed");
+  if (!loadCheckpoint() || checkpoint.gameId != checkpointId(menuItem)) return;
   if (bootResumeGame == checkpointId(menuItem)) rememberBootResume(NO_BOOT_RESUME);
   if (storageReady && prefs.getBytesLength("suspend") && !prefs.remove("suspend")) Serial.println("Checkpoint removal failed");
   checkpointAvailable = false;
@@ -630,6 +754,7 @@ bool saveCheckpoint(uint32_t now) {
   if (menuItem == PARTNERS || menuItem == SALVAGE || (battleMode && menuItem == BLOCKS)) return false;
   pauseSaved = false;
   if (!storageReady) return false;
+  if (!preserveOtherSave(checkpointId(menuItem))) return false;
   checkpoint.gameId = checkpointId(menuItem);
   checkpoint.difficulty = gameSpeed;
   checkpoint.stepAge = checkpoint.fallAge = checkpoint.groundAge = checkpoint.animationAge = 0;
@@ -657,13 +782,17 @@ bool saveCheckpoint(uint32_t now) {
   }
   // Preferences commits before returning. Read back and verify before showing SAVED.
   pauseSaved = loadCheckpoint() && checkpoint.gameId == checkpointId(menuItem);
+  if (pauseSaved) {
+    const char *key=archiveKey(checkpoint.gameId);
+    if(key && prefs.getBytesLength(key))prefs.remove(key);
+  }
   if (pauseSaved && canResumeFrom(screen, menuItem)) pauseSaved = rememberBootResume(checkpointId(menuItem));
-  Serial.printf("Pause checkpoint: %s\n", pauseSaved ? "SAVED" : "FAILED");
+  GAME_LOG("Pause checkpoint: %s\n", pauseSaved ? "SAVED" : "FAILED");
   return pauseSaved;
 }
 
 bool resumeCheckpoint(uint32_t now) {
-  if (!loadCheckpoint()) { changeScreen(HOME); return false; }
+  if (!loadGameSave(checkpointId(menuItem))) { changeScreen(HOME); return false; }
   menuItem = checkpointGame(); gameSpeed = checkpoint.difficulty;
   won = newBest = false; pauseSaved = true; suppressFire = true;
   if (menuItem == SNAKE) {
@@ -687,7 +816,7 @@ bool resumeCheckpoint(uint32_t now) {
     arcadeTick = now - checkpoint.stepAge; sokoMoveAt = now; changeScreen(NEW_PLAYING);
   }
   rememberBootResume(checkpointId(menuItem));
-  Serial.printf("Checkpoint resumed: %s\n", GAME_NAMES[menuItem]);
+  GAME_LOG("Checkpoint resumed: %s\n", GAME_NAMES[menuItem]);
   return true;
 }
 
@@ -713,7 +842,7 @@ void finishGame(bool victory) {
     newBest = true;
     if (storageReady) prefs.putUShort("best", best);
   }
-  Serial.printf("Snake ended: score=%u best=%u won=%u\n", game.score(), best, won);
+  GAME_LOG("Snake ended: score=%u best=%u won=%u\n", game.score(), best, won);
 }
 
 void resetBlocksTimers(uint32_t now) {
@@ -745,7 +874,7 @@ void serviceBattle(uint32_t now){
   if(battle.startEvent){
     battle.startEvent=false;blocks.reset(battle.seed);gameSpeed=battle.speed;clearAnimating=false;clearNoticeLines=0;newBest=false;
     battleGarbageRng=battle.seed^battle.nonce;if(!battleGarbageRng)battleGarbageRng=1;resetBlocksTimers(now);battleFrozen=false;changeScreen(BLOCKS_PLAYING);sound.restartMusic(now);
-    Serial.printf("Battle started seed=%lu session=%lu\n",(unsigned long)battle.seed,(unsigned long)battle.session);
+    GAME_LOG("Battle started seed=%lu session=%lu\n",(unsigned long)battle.seed,(unsigned long)battle.session);
   }
   battle.height=BlockBattle::stackHeight(blocks);
   if(battle.phase==BlockBattle::ENDED&&screen!=BLOCKS_OVER&&screen!=BATTLE_LOBBY){changeScreen(BLOCKS_OVER);playSound(battle.outcome==BlockBattle::WIN?Sound::Win:Sound::GameOver,now);}
@@ -783,7 +912,7 @@ void finishBlocksIfNeeded() {
     saveBlocksBest();
     clearCheckpoint();
     changeScreen(BLOCKS_OVER);
-    Serial.printf("Blocks ended: score=%lu lines=%u best=%lu\n",
+    GAME_LOG("Blocks ended: score=%lu lines=%u best=%lu\n",
                   (unsigned long)blocks.score, blocks.lines, (unsigned long)blocksBest);
   }
 }
@@ -797,7 +926,7 @@ void afterBlocksLock(uint32_t now) {
     clearNoticeLines = blocks.lastCleared;
     clearAnimationAt = now;
     clearAnimating = true;
-    Serial.printf("Blocks clear: lines=%u points=%lu total=%lu\n",
+    GAME_LOG("Blocks clear: lines=%u points=%lu total=%lu\n",
                   clearNoticeLines, (unsigned long)clearNoticePoints, (unsigned long)blocks.score);
   }
   if (blocks.lastCleared) {
@@ -1079,11 +1208,27 @@ void handleMotorwaysInput(uint32_t now) {
 
 #include "PineController.h"
 #include "WirelessController.h"
+#ifdef MINICONSOLE_TFT114
+#include "TFTDisplayOptions.h"
+#include "TFTLibrary.h"
+#include "TogetherApp.h"
+#include "PlayStats.h"
+#endif
 #include "AutoSleep.h"
+#ifdef MINICONSOLE_TFT114
+#include "TFTShortcuts.h"
+#endif
 
 void handleInput(uint32_t now) {
 #ifdef MINICONSOLE_TFT114
+  if (QuickPanel::handle(now)) return;
+  if (screen==GROUP_SCREEN){TogetherApp::handle(now);return;}
+  if (screen==STATISTICS){PlayStats::handle();return;}
+  if (screen==SAVE_BROWSER){SaveBrowser::handle(now);return;}
+  if (TogetherApp::gameExit())return;
+  if (screen==LIBRARY_CATALOG && buttons[RIGHT].pressed){TogetherApp::open();return;}
   if (screen == RACE_SCREEN) { SwitchbackApp::handle(now); return; }
+  if (screen == LIBRARY_CATALOG) { TFTLibrary::catalog(now); return; }
 #endif
 #ifdef MINICONSOLE_SNES
   if (SnesMenu::handle(now)) return;
@@ -1136,6 +1281,14 @@ void handleInput(uint32_t now) {
       changeScreen(PARTY_PLAYING);
     }
   } else if (screen == HOME) {
+#ifdef MINICONSOLE_TFT114
+    if (buttons[UP].pressed) { TFTLibrary::open(); return; }
+    if (buttons[DOWN].pressed) { TFTLibrary::toggle(now); return; }
+    if (buttons[LEFT].pressed || buttons[RIGHT].pressed) {
+      TFTLibrary::move(buttons[LEFT].pressed ? -1 : 1, now);
+      if (screen != HOME) return;
+    }
+#else
     if (buttons[LEFT].pressed || buttons[UP].pressed) {
       if (goingOut && visibleGameRank(menuItem) == 0) { partyItem = PARTY_COUNT - 1; changeScreen(PARTY_LIBRARY); return; }
       menuItem = nextVisibleGame(menuItem, -1); selectionAt = now; menuAPending = false;
@@ -1144,16 +1297,25 @@ void handleInput(uint32_t now) {
       if (goingOut && nextVisibleGame(menuItem, 1) <= menuItem) { changeScreen(DRINK_COUNTER); return; }
       menuItem = nextVisibleGame(menuItem, 1); selectionAt = now; menuAPending = false;
     }
+#endif
     if (buttons[B].pressed) { changeScreen(SYSTEM_MENU); return; }
     // Library A activates on release so its long hold can stay a hidden shortcut.
     if (buttons[A].pressed) menuAPending = true;
     if (menuAPending && buttons[A].held && now - buttons[A].heldAt >= OUT_HOLD_MS) {
       menuAPending = false;
-      if (goingOut || saveGoingOut(true, drinkCount)) changeScreen(DRINK_COUNTER);
+      if (goingOut || saveGoingOut(true, drinkCount)) {
+#ifdef MINICONSOLE_TFT114
+        TFTLibrary::shelf = TFTLibrary::All;
+#endif
+        changeScreen(DRINK_COUNTER);
+      }
       return;
     }
     if (menuAPending && !buttons[A].held) {
       menuAPending = false;
+#ifdef MINICONSOLE_TFT114
+      TFTLibrary::record(menuItem);
+#endif
 #ifdef MINICONSOLE_SNES
       if (menuItem == SNES) { SnesMenu::open(); return; }
 #endif
@@ -1197,6 +1359,13 @@ void handleInput(uint32_t now) {
         case SYSTEM_BUTTON_TEST: changeScreen(BUTTON_TEST); testEnteredAt = now; break;
         case SYSTEM_WIRELESS: WirelessApp::open(); break;
         case SYSTEM_LIGHTS: ConsoleLight::open(); break;
+#ifdef MINICONSOLE_TFT114
+        case SYSTEM_HUB: TogetherApp::open();break;
+        case SYSTEM_SAVES: SaveBrowser::open();break;
+        case SYSTEM_STATS: PlayStats::page=PlayStats::focus=0;changeScreen(STATISTICS);break;
+        case SYSTEM_QUICK: QuickPanel::open();break;
+        case SYSTEM_SLEEP: AutoSleepApp::requestSleep(); break;
+#endif
       }
     }
   } else if (screen == WIRELESS_LINK) {
@@ -1222,6 +1391,11 @@ void handleInput(uint32_t now) {
       if(settingItem==autoSleepSettingItem()) {
         AutoSleepApp::adjust(change,buttons[A].pressed,now);return;
       }
+#ifdef MINICONSOLE_TFT114
+      if (settingItem == brightnessSettingItem()) {
+        TFTDisplayOptions::adjust(change, buttons[A].pressed, now); return;
+      }
+#endif
       if(settingItem==gameThemeSettingItem()) {
         saveMatchGameTheme(gameThemeSaveFailed&&buttons[A].pressed?matchGameTheme:!matchGameTheme,now);return;
       }
@@ -2069,7 +2243,7 @@ void drawNewGameScreen(uint32_t now) {
 void render(uint32_t now) {
 #ifdef MINICONSOLE_TFT114
   oled.setBackground(screen==NEW_PLAYING&&menuItem==INVADERS?0:ConsoleTFT114::BACKGROUND);
-  if (
+  if (TFTUI::quick() ||
 #ifdef MINICONSOLE_GAME_BOY
       renderEmulator() ||
 #endif
@@ -2317,6 +2491,9 @@ void setup() {
     buttons[i] = {};
     pinMode(BUTTON_PINS[i], INPUT_PULLUP);
   }
+#if defined(MINICONSOLE_TFT114) && !defined(MINICONSOLE_HOST_TEST)
+  startTFTButtonSampler();
+#endif
   storageReady = prefs.begin("miniconsole", false);
   loadWebPreset();
   const uint16_t savedGames = storageReady ? prefs.getUShort(WEB_GAMES_KEY, availableGames) : availableGames;
@@ -2341,6 +2518,11 @@ void setup() {
   drinkCount = drinkGoal = 0;
 #ifdef MINICONSOLE_TFT114
   loadTheme();
+  TFTDisplayOptions::load();
+  TFTLibrary::load();
+  PlayStats::load(millis());
+  QuickPanel::visible=false;
+  TogetherApp::activeSeed=0;BattleRadio::control=nullptr;
   snakeMotion.reset();
 #endif
   if (storageReady) {
@@ -2371,7 +2553,7 @@ void setup() {
   const uint8_t savedResumeGame = bootResumeGame;
   // Consume the boot prompt. Playing a resumed checkpoint arms it again.
   const bool consumedResume = rememberBootResume(NO_BOOT_RESUME);
-  if (loadCheckpoint() && consumedResume && (powerOn || wakeButtonsPending) && savedResumeGame == checkpoint.gameId &&
+  if ((savedResumeGame==NO_BOOT_RESUME ? loadCheckpoint() : loadGameSave(savedResumeGame)) && consumedResume && (powerOn || wakeButtonsPending) && savedResumeGame == checkpoint.gameId &&
       gameVisible(checkpointGame())) {
     menuItem = checkpointGame();
     screen = CONTINUE_PROMPT;
@@ -2397,16 +2579,16 @@ void setup() {
 #ifdef MINICONSOLE_TFT114
   applyRotation();
   Serial.printf("MiniConsole %s TFT boot; GPIO%u piezo effects\n", FIRMWARE_VERSION, PIEZO_PIN);
-  Serial.printf("Appearance: %s bg=%04X panel=%04X accent=%04X text=%04X\n",UITheme::name(menuTheme.preset),
+  GAME_LOG("Appearance: %s bg=%04X panel=%04X accent=%04X text=%04X\n",UITheme::name(menuTheme.preset),
     menuTheme.color[0],menuTheme.color[1],menuTheme.color[2],menuTheme.color[3]);
 #else
   Serial.printf("MiniConsole %s OLED boot; I2C=400kHz; GPIO4 piezo effects\n", FIRMWARE_VERSION);
 #endif
-  Serial.printf("Sound: %s (mute saved between boots)\n",soundMuted?"MUTED":"ON");
-  Serial.printf("Music: %s (independent of sound effects)\n",musicEnabled?"ON":"OFF");
+  GAME_LOG("Sound: %s (mute saved between boots)\n",soundMuted?"MUTED":"ON");
+  GAME_LOG("Music: %s (independent of sound effects)\n",musicEnabled?"ON":"OFF");
   AutoSleepApp::load(millis());
 #ifdef MINICONSOLE_TFT114
-  Serial.printf("Match game backgrounds to system theme: %s\n",matchGameTheme?"ON":"OFF");
+  GAME_LOG("Match game backgrounds to system theme: %s\n",matchGameTheme?"ON":"OFF");
 #endif
 }
 
@@ -2507,10 +2689,18 @@ void loop() {
   pollButtons(now);
   if (AutoSleepApp::service(now)) return;
   if (!buttons[A].held) suppressFire = false;
+#ifdef MINICONSOLE_TFT114
+  TogetherApp::frameAt=now;
+#endif
   serviceBattle(now);
   servicePartners(now);
   SalvageApp::service(now);
   handleInput(now);
+#ifdef MINICONSOLE_TFT114
+  PlayStats::service(now);
+  TogetherApp::gameExit();
+  TogetherApp::service(now);
+#endif
   if (DecorativeApp::idle(millis())) return;
   if (screen == PLAYING) {
     uint16_t interval=snakeInterval();

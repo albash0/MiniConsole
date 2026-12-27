@@ -47,6 +47,10 @@ Espressif’s esptool-js v0.7.1 over Web Serial. Choose matching firmware for th
 consoles in a wireless group. The Flip 7 and Pocket Partners room format changed
 in v4.8, and Switchback Sprint wireless play starts with v4.8.2.
 
+On v5 the installer chooses the smallest TFT edition that includes your selections.
+Native games use Arcade. Selecting Game Boy uses Standard. Selecting SNES uses
+Complete. The firmware summary shows the resulting edition and size.
+
 ## Preview or publish
 
 Install the firmware prerequisites listed in [BUILD.md](../docs/BUILD.md), then
