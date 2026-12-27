@@ -57,7 +57,12 @@ static Trial driveCourse(CourseId id, Layout layout, CarId vehicle, bool shortcu
     const float slowdown = clamp((80-length(offset))/80,0,1)*clamp(bend*0.95f,0,1);
     const float top = carSpec(vehicle).topSpeed;
     float cap = top-(top-80)*slowdown;
-    if (approaching && toGate > -145 && acrossGate < 35 && cap > 83) cap = 83;
+    // Leave room to steer through the bend after the boost. At 83 the
+    // replay can run onto the shoulder at the Cliff Road merge, making
+    // the lap comparison depend on floating-point contraction.
+    constexpr float gateApproachSpeed = 65;
+    if (approaching && toGate > -145 && acrossGate < 35 && cap > gateApproachSpeed)
+      cap = gateApproachSpeed;
     const bool brake = !boost && !car.boostMs &&
         (car.speed > cap+15 || (std::fabs(error) > 0.53f && car.speed > 52));
     const bool gas = boost || car.speed < 34 || (car.speed < cap && std::fabs(error) < 0.33f);
@@ -128,6 +133,8 @@ int main() {
     }
     const Trial main = driveCourse(id,Layout::Race,CarId::Classic,false);
     const Trial cut = driveCourse(id,Layout::Race,CarId::Classic,true);
+    std::fprintf(stderr, "%s race main %lu ms / shortcut %lu ms\n", terrainName(solo.terrain),
+                 (unsigned long)main.elapsed, (unsigned long)cut.elapsed);
     assert(cut.elapsed < main.elapsed);
   }
   for (CourseId id : {CourseId::RailYard, CourseId::CliffRoad, CourseId::Floodway}) checkRoom(id);
