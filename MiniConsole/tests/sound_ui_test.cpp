@@ -12,11 +12,15 @@ void cleanGame(){settle();silenceSound();for(auto &b:buttons)b=Button{};}
 int main(){
  Preferences::flash.clear();reboot();assert(!soundMuted&&!sound.playing()&&piezoHz==0&&pinLevels[PIEZO_PIN]==LOW);
  // The real GPIO path navigates to a scrollable Mute row on each display profile.
- tap(B);tap(A);assert(screen==SETTINGS);settingItem=0;tap(UP);assert(settingItem==muteSettingItem());render(now);
+ tap(B);tap(A);assert(screen==SETTINGS);settingItem=0;
+#ifdef MINICONSOLE_TFT114
+ tap(UP);assert(settingItem==lightsSettingItem());tap(UP);assert(settingItem==wirelessSettingItem());
+#endif
+ tap(UP);assert(settingItem==muteSettingItem());render(now);
  assert(settingsTop==settingsCount()-4);
  auto writes=Preferences::blobWrites;tap(A);assert(soundMuted&&sound.muted()&&!piezoHz&&!sound.playing());
  assert(Preferences::blobWrites==writes+1);reboot();assert(soundMuted&&sound.muted()&&!piezoHz);
- tap(RIGHT);tap(B);tap(A);settingItem=muteSettingItem();tap(A);assert(!soundMuted&&piezoHz>0);
+ tap(B);tap(A);assert(screen==SETTINGS);settingItem=muteSettingItem();tap(A);assert(!soundMuted&&piezoHz>0);
  menuItem=SNAKE;startGame(now);assert(saveCheckpoint(now));auto save=Preferences::flash.at("miniconsole/suspend");
  // Muting cancels a sounding PWM note immediately; idle service never writes flash.
  playSound(Sound::GameOver,now);assert(piezoHz);assert(saveSoundMuted(true,now));assert(!piezoHz);

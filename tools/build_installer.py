@@ -50,11 +50,18 @@ def package(builds, archives, output, boot_app):
     output.mkdir(parents=True, exist_ok=True)
     for name in ("index.html", "style.css", "app.mjs", "image.mjs", "flash.mjs", "presets.mjs", "presets.json"):
         install_file(SOURCE / name, output / name)
+    for name in ("finished-oled-and-tft-angle.jpg", "oled-protoboard-to-tft-pcb.jpg",
+                 "tft-enclosure-fit-test.jpg"):
+        install_file(ROOT / "docs/media/photos" / name, output / "photos" / name)
+
     app_size = factory_capacity()
     common = output / "firmware/common"
     table = install_file(builds / "tft-full" / "MiniConsole.ino.partitions.bin", common / "partitions.bin")
     ota = install_file(boot_app, common / "boot_app0.bin")
     version = re.search(r'FIRMWARE_VERSION\[\] = "([^"]+)"', (ROOT / "MiniConsole/MiniConsole.ino").read_text()).group(1)
+    if not re.search(r"^## " + re.escape(version) + r"\s*$", (ROOT / "CHANGELOG.md").read_text(), re.MULTILINE):
+        raise SystemExit(f"Missing release notes for {version} in CHANGELOG.md")
+
     catalog = {"version": 1, "firmwareVersion": version, "appCapacity": app_size, "partitions": entry(table, output, "Partition table"),
                "bootApp": entry(ota, output, "Boot app data"), "bundles": {}, "archives": {}}
 

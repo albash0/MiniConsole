@@ -41,7 +41,7 @@ int main(int argc,char **argv){
   openAppearance();appearanceItem=5;tap(A);assert(pendingTheme.preset==0);tap(B);reboot();assert(UITheme::equal(menuTheme,custom));
   // The final Mute row scrolls into view; existing Appearance/hidden goal
   // positions remain intact and the goal stays hidden in normal mode.
-  assert(saveGoingOut(true,4));changeScreen(SETTINGS);settingItem=0;tap(UP);assert(settingItem==muteSettingItem());dump("theme_settings_scroll");assert(settingsTop==settingsCount()-4);
+  assert(saveGoingOut(true,4));changeScreen(SETTINGS);settingItem=0;tap(UP);assert(settingItem==lightsSettingItem());dump("theme_settings_scroll");assert(settingsTop==visibleSettingsCount()-4);
   do{tap(UP);}while(settingItem!=3);assert(settingItem==3);tap(RIGHT);assert(drinkGoal==1);tap(DOWN);tap(A);assert(screen==APPEARANCE);
   pendingTheme={{0,0,0,0},UITheme::CUSTOM};dump("theme_black_editor");assert(oled.physicalBuffer()[0]==ConsoleTFT114::BACKGROUND);
   appearanceItem=4;tap(A);dump("theme_black_rgb");assert(oled.physicalBuffer()[0]==ConsoleTFT114::BACKGROUND);tap(B);tap(B);

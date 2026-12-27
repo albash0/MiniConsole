@@ -22,3 +22,5 @@ preview/
 *.key
 
 installer/dist/
+
+/release-out/

@@ -31,9 +31,10 @@ static void checkTerrainProfiles() {
   }
 }
 
-static void drive(EndlessRun &run, uint32_t checkpoints) {
+static void drive(EndlessRun &run, uint32_t checkpoints, bool geometryStress = false) {
   uint32_t lastGate = 0;
   for (uint32_t frame = 0; frame < 120000 && !run.car.finished && run.checkpoints < checkpoints; ++frame) {
+    if (geometryStress) run.remaining = EndlessRun::ClockCap;
     const Point next = run.centerAt(run.car.car.y - (28 + run.car.speed * 0.12f));
     const Point offset = next - run.car.car;
     const float error = angle(std::atan2(offset.x, -offset.y) - run.car.heading);
@@ -41,13 +42,17 @@ static void drive(EndlessRun &run, uint32_t checkpoints) {
     const bool gas = std::fabs(error) < 0.32f || run.car.speed < 70;
     const uint32_t before = run.distance;
     const uint32_t gate = uint32_t(float(run.origin) - run.gateY);
-    run.step({steer, gas, false, false}, 16);
+    const float lookY = run.car.car.y - 85;
+    const Point boostPoint = run.centerAt(lookY) - next;
+    const float aheadError = angle(std::atan2(boostPoint.x,-boostPoint.y)-run.car.heading);
+    const bool boost = run.car.speed > 65 && std::fabs(error) < 0.09f && std::fabs(aheadError) < 0.22f;
+    run.step({steer, gas, boost, false}, 16);
     assert(run.distance >= before && run.remaining <= EndlessRun::ClockCap);
     assert(run.car.car.y >= -2 * float(EndlessRun::Segment) - 0.001f);
     if (run.gatePassed) {
       const uint32_t spacing = EndlessRun::FirstGate + (run.checkpoints-1) * EndlessRun::GateStep;
       assert(gate-lastGate == (spacing < EndlessRun::MaxGate ? spacing : EndlessRun::MaxGate));
-      assert(run.car.charges >= 1 && run.lastBonus <= 5650);
+      assert(run.car.charges >= 1 && run.lastBonus <= 5578);
       lastGate = gate;
     }
   }
@@ -91,17 +96,17 @@ int main() {
   checkTerrainProfiles();
   for (uint32_t seed : seeds) {
     run.reset(seed);
-    drive(run, 120);
-    if (run.checkpoints < 120)
-      std::fprintf(stderr, "seed %lu reached %lu gates, %lu m\n", (unsigned long)seed,
-                   (unsigned long)run.checkpoints, (unsigned long)run.metres());
+    drive(run, 16);
+    assert(run.checkpoints == 16 && run.metres() >= 1150);
+    run.reset(seed);
+    drive(run, 120, true);
     assert(!run.car.finished && run.checkpoints == 120);
     assert(run.metres() >= 10200 && run.origin > 101000);
-    assert(run.car.charges == 3);
+    assert(run.car.charges > 0);
     for (int i = 1; i < EndlessRun::PointCount; ++i) {
       assert(run.road[i - 1].y - run.road[i].y == EndlessRun::Segment);
       assert(std::fabs(run.road[i].x - run.road[i - 1].x) <= 46.01f);
     }
   }
-  std::puts("Switchback Endless: varied seeded routes, progressive gate gaps, five environments, wet lanes, bounded rolling roads and 120 checkpoints on four seeds passed.");
+  std::puts("Switchback Endless: varied seeded routes, progressive gate gaps, five environments, wet lanes, bounded rolling roads, 16 timed gates and 120 simulated checkpoint scrolls on four seeds passed.");
 }

@@ -98,6 +98,11 @@ int main(int argc, char **argv) {
   assert(screen == HOME && checkpointAvailable && bootResumeGame == NO_BOOT_RESUME);
   reboot();
   assert(screen == HOME && checkpointAvailable);
+#ifdef MINICONSOLE_TFT114
+  press(UP, 6140); // The launcher wraps to Arcade.
+  press(A, 6145);
+  assert(TFTLibrary::shelf == TFTLibrary::Arcade && menuItem == SNAKE);
+#endif
   press(A, 6150);
   assert(screen == NEW_READY && checkpointAvailable);
   press(A, 6160);

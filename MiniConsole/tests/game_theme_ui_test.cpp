@@ -7,7 +7,7 @@ void down(Key key){pinLevels[BUTTON_PINS[key]]=LOW;tick();tick(18);}
 void up(Key key){pinLevels[BUTTON_PINS[key]]=HIGH;tick();tick(18);}
 void tap(Key key){down(key);up(key);}
 void reboot(){screen=HOME;checkpointAvailable=false;now=clockNow=0;for(auto &b:buttons)b=Button{};prefs=Preferences{};setup();}
-void openTheme(){changeScreen(SETTINGS);settingItem=0;tap(UP);tap(UP);tap(UP);assert(settingItem==gameThemeSettingItem());render(now);}
+void openTheme(){changeScreen(SETTINGS);settingItem=0;for(int i=0;i<5;++i)tap(UP);assert(settingItem==gameThemeSettingItem());render(now);}
 int main(){
  Preferences::flash.clear();reboot();assert(matchGameTheme);
  menuItem=SNAKE;startGame(now);assert(saveCheckpoint(now));auto save=Preferences::flash.at("miniconsole/suspend");

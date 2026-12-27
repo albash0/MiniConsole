@@ -30,6 +30,9 @@ int main(int argc, char **argv) {
   if (argc > 1) outputDir = argv[1];
   Preferences::flash.clear(); setup();
   assert(!goingOut && libraryPages() == GAME_COUNT);
+#ifdef MINICONSOLE_TFT114
+  TFTLibrary::shelf = TFTLibrary::All;
+#endif
   for (int i = 0; i < 12; ++i) { tap(RIGHT); assert(screen == HOME); }
   // Keep a real game checkpoint and all drink state while trying party games.
   menuItem = SNAKE; startGame(now); tap(A); assert(screen == PAUSED && pauseSaved);

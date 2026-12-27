@@ -33,6 +33,9 @@ int main(int argc, char **argv) {
   pollButtons(19); assert(!buttons[A].pressed && buttons[A].held);
   pollButtons(238); assert(buttons[A].repeated);
   clearEvents();
+#ifdef MINICONSOLE_TFT114
+  TFTLibrary::shelf = TFTLibrary::All;
+#endif
   for (int i = 0; i < GAME_COUNT; ++i) {
     menuItem = i; changeScreen(HOME);
     dump(GAME_NAMES[i]);

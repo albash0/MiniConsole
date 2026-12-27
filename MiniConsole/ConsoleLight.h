@@ -64,7 +64,11 @@ void handle(uint32_t now) {
         return;
       }
     }
+#ifdef MINICONSOLE_TFT114
+    changeScreen(SETTINGS);
+#else
     changeScreen(SYSTEM_MENU);
+#endif
     return;
   }
   const int move = int(buttons[DOWN].pressed) - int(buttons[UP].pressed);

@@ -33,6 +33,9 @@ int main(int argc, char **argv) {
   if (argc > 1) outputDir = argv[1];
   Preferences::flash.clear(); reboot();
   assert(!goingOut && !drinkCount && screen == HOME);
+#ifdef MINICONSOLE_TFT114
+  TFTLibrary::shelf = TFTLibrary::All;
+#endif
   // The normal UI has eight pages, including normal wraparound, and no extra card.
   tap(LEFT); assert(menuItem == GAME_COUNT-1 && screen == HOME);
   tap(RIGHT); assert(menuItem == SNAKE && screen == HOME);
@@ -96,6 +99,9 @@ int main(int argc, char **argv) {
   hold(A); assert(!goingOut && screen == HOME && drinkCount == 3);
   tick(5000); up(A); assert(screen == HOME && Preferences::blobWrites == writes + 1);
   reboot(); assert(!goingOut && screen == HOME && drinkCount == 3 && checkpointAvailable);
+#ifdef MINICONSOLE_TFT114
+  TFTLibrary::shelf = TFTLibrary::All;
+#endif
   menuItem = SNAKE; tap(LEFT); assert(screen == HOME && menuItem == GAME_COUNT-1);
   // Saturation and millis() wrap must not cause overflow or repeat a hold.
   assert(saveGoingOut(true, MAX_DRINKS)); changeScreen(DRINK_COUNTER); tick();
@@ -112,7 +118,13 @@ int main(int argc, char **argv) {
 
   // The goal row is absent from ordinary settings (TFT also has Appearance).
   changeScreen(SETTINGS); settingItem = 0;
-  tap(UP); assert(settingItem == settingsCount()-1); tap(DOWN); assert(settingItem == 0);
+  tap(UP);
+#ifdef MINICONSOLE_TFT114
+  assert(settingItem == visibleSettingsCount()-1);
+#else
+  assert(settingItem == settingsCount()-1);
+#endif
+  tap(DOWN); assert(settingItem == 0);
   dump("drink_goal_hidden", now);
   assert(!drinkGoal && saveGoingOut(true, 0)); changeScreen(DRINK_COUNTER); tick();
   tap(B); systemItem = 0; tap(A); assert(screen == SETTINGS);
@@ -159,7 +171,13 @@ int main(int argc, char **argv) {
   assert(drinkCount == 1 && !confetti);
   assert(saveDrinkGoal(1)); assert(!confetti); tap(A); assert(drinkCount == 2 && !confetti);
   assert(saveGoingOut(false, drinkCount)); changeScreen(SETTINGS); settingItem = 0;
-  tap(UP); assert(settingItem == settingsCount()-1 && drinkGoal == 1);
+  tap(UP);
+#ifdef MINICONSOLE_TFT114
+  assert(settingItem == visibleSettingsCount()-1);
+#else
+  assert(settingItem == settingsCount()-1);
+#endif
+  assert(drinkGoal == 1);
   dump("drink_goal_hidden_saved", now);
   reboot(); assert(!goingOut && drinkGoal == 1 && drinkCount == 2 && !confetti);
   // Confetti expires across the millis() wrap without blocking input.

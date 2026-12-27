@@ -12,7 +12,7 @@ inline void encodeWorld(const Game &g,bool paused,uint8_t *b){
  b[0]=g.level;b[1]=g.stage;b[2]=g.playerCount;b[3]=(g.key?1:0)|(g.gate?2:0)|(paused?4:0);b[4]=g.crateCount;
  put16(b+5,g.deaths);put16(b+7,g.gateGrace);BlockBattle::put32(b+9,g.ticks);
  for(int i=0;i<4;++i){b[13]|=(g.ckeys[i]&1)<<i;const Body &p=g.players[i];int o=14+i*8;put16(b+o,p.x);put16(b+o+2,p.y);b[o+4]=uint8_t(p.vx+128);b[o+5]=uint8_t(p.vy+128);b[o+6]=uint8_t(p.grabTarget);b[o+7]=(p.grounded?1:0)|(p.faceDir?2:0);put16(b+46+i*4,g.crates[i].x);put16(b+48+i*4,g.crates[i].y);}
- for(int m=0;m<g.moverCount;++m){put16(b+62+m*3,g.movers[m].traveled);b[64+m*3]=(g.movers[m].dx<0?1:0)|(g.movers[m].dy<0?2:0);}
+ for(int m=0;m<g.moverCount;++m){put16(b+62+m*3,g.movers[m].traveled);b[64+m*3]=g.movers[m].returning;}
  // Preserve removed colored keys and broken blocks after reloading the base map.
  for(int y=0;y<H;++y)for(int x=0;x<W;++x)if(g.tiles[y][x]==AIR){int i=y*W+x;b[74+i/8]|=1<<(i%8);}
 }
@@ -28,7 +28,7 @@ inline bool decodeWorld(const uint8_t *b,Game &g){
  v.crates[i].x=get16(b+46+i*4);v.crates[i].y=get16(b+48+i*4);
  if(i<v.crateCount&&(v.crates[i].x<0||v.crates[i].x>W*TILE*FP||v.crates[i].y<0||v.crates[i].y>(H*TILE+16)*FP))return false;
  }
- for(int m=0;m<v.moverCount;++m){auto &p=v.movers[m];p.traveled=get16(b+62+m*3);uint8_t dir=b[64+m*3];if(dir>3||p.traveled<0||p.traveled>p.range)return false;if(dir&1)p.dx=-p.dx;if(dir&2)p.dy=-p.dy;p.x=p.startX+p.dx*p.traveled;p.y=p.startY+p.dy*p.traveled;}
+ for(int m=0;m<v.moverCount;++m){auto &p=v.movers[m];p.traveled=get16(b+62+m*3);uint8_t dir=b[64+m*3];if(dir>1||p.traveled<0||p.traveled>p.range)return false;p.returning=dir!=0;p.x=p.startX+p.dx*p.traveled;p.y=p.startY+p.dy*p.traveled;}
  for(int y=0;y<H;++y)for(int x=0;x<W;++x){int i=y*W+x;if(b[74+i/8]&(1<<(i%8))){if(v.tiles[y][x]!=AIR&&v.tiles[y][x]!=BREAKABLE&&!(v.tiles[y][x]>=CKEY1&&v.tiles[y][x]<=CKEY4))return false;v.tiles[y][x]=AIR;}}
  g=v;return true;
 }
@@ -43,7 +43,7 @@ struct Session {
   void open(bool host, uint32_t nonce, uint32_t seed, uint32_t now, uint8_t level, const char *name = "Console") {
     const uint8_t requested=playerCount;
     *this = Session{};playerCount=requested>=2&&requested<=MAX_PLAYERS?requested:2;
-    link.open(host, nonce, name, now, "PP04", host?playerCount:MAX_PLAYERS);
+    link.open(host, nonce, name, now, "PP05", host?playerCount:MAX_PLAYERS);
     link.minimum=host?playerCount:2;
     game.load(level);
     game.playerCount = playerCount;

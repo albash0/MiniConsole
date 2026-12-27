@@ -4,6 +4,8 @@ on:
     branches: [main]
     paths:
       - 'installer/**'
+      - 'CHANGELOG.md'
+      - 'docs/media/photos/**'
       - 'tools/build_installer.py'
       - '.github/workflows/installer.yml'
   workflow_dispatch:
@@ -20,9 +22,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Package the v5.0.0 builds and check the installer
+      - name: Package the v5.1.0 builds and check the installer
         run: |
-          python3 tools/build_installer.py --from-builds --build-root installer/firmware/v5.0.0 --boot-app installer/firmware/common/boot_app0.bin
+          python3 tools/build_installer.py --from-builds --build-root installer/firmware/v5.1.0 --boot-app installer/firmware/common/boot_app0.bin
           node --test installer/tests.mjs
       - uses: actions/upload-pages-artifact@v4
         with:

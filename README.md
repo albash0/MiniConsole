@@ -1,6 +1,6 @@
 # MiniConsole
 
-**Latest firmware · [v5.0.0](MiniConsole/README.md)**
+**Latest firmware · [v5.1.0](CHANGELOG.md#v510)**
 
 On the original TFT, open **System → Play Together** to host a group or join friends.
 You can switch games between rounds, compare scores in Statistics, keep separate
@@ -11,7 +11,7 @@ Set the inactivity timer in **System → Settings → Auto sleep**.
 Press A to wake the console. [Open the USB web installer](https://albash0.github.io/MiniConsole/).
 Switchback Sprint on TFT adds redesigned Cliff Road and Floodway Time Trials,
 four cars with different handling, and a more demanding Endless mode.
-Wireless races support 2–5 consoles, drafting, and rematches. Open **System → Wireless**
+Wireless races support 2–5 consoles, drafting, and rematches. Open **System → Settings → Wireless**
 to set the channel, try Long Range mode, or compare RSSI and packet loss in Link Test.
 
 Includes the expanded trail game, refreshed card interface and 2–5-player card

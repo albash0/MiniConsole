@@ -32,7 +32,13 @@ int main() {
 #endif
   assert(libraryPages() == presetPages);
   assert(blocksBest == 42 && !gameVisible(SNAKE));
+#ifdef MINICONSOLE_TFT114
+  changeScreen(SYSTEM_MENU);
+  systemItem = SYSTEM_LIBRARY;
+  press(A, 90);
+#else
   changeScreen(HOME);
+#endif
   assert(menuItem == BLOCKS);
   press(RIGHT, 100); assert(menuItem == SOKOBAN);
   press(RIGHT, 200); assert(menuItem == SALVAGE);

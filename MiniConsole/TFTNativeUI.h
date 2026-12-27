@@ -197,19 +197,21 @@ void compactRow(int y, const char *label, const char *value, bool selected) {
 }
 void catalog() {
   using namespace TFTLibrary;
-  heading("GAME LIBRARY");
-  for (uint8_t i = 0; i < ShelfCount; ++i) {
+  heading(consoleName);
+  for (uint8_t i = 0; i < HomeCount; ++i) {
     uint8_t games[GAME_COUNT];
     char value[8];
-    snprintf(value, sizeof(value), "%u", list(Shelf(i), games));
-    compactRow(41 + i * 15, Titles[i], value, choice == i);
+    snprintf(value, sizeof(value), "%u", list(HomeShelves[i], games));
+    row(49 + i * 23, i == 0 ? "Recently played" : Titles[HomeShelves[i]], value, choice == i);
   }
-  footer("A: OPEN   RIGHT: PLAY TOGETHER   B:BACK");
+  c().fillRect(0, 120, c().width(), 15, BG);
+  small(7, 124, "A: OPEN   R: LINK   B: SYSTEM", TEXT);
+  small(c().width()-4-int(strlen(FIRMWARE_VERSION))*6, c().height()-11, FIRMWARE_VERSION);
 }
 #include "TFTSystemViews.h"
 void settings() {
   heading(soundSaveFailed||musicSaveFailed||gameThemeSaveFailed||TFTDisplayOptions::saveFailed||AutoSleepApp::saveFailed||(goingOut&&goalSaveFailed)?"SAVE FAILED":"SETTINGS");
-  uint8_t count=settingsCount();if(settingItem>=count)settingItem=0;
+  uint8_t count=visibleSettingsCount();if(settingItem>=count)settingItem=0;
   if(settingsTop>settingItem)settingsTop=settingItem;
   if(settingItem>=settingsTop+4)settingsTop=settingItem-3;
   if(settingsTop>count-4)settingsTop=count-4;
@@ -228,13 +230,15 @@ void settings() {
     else if(i==gameThemeSettingItem()){label="Match system theme";value=matchGameTheme?"On":"Off";}
     else if(i==musicSettingItem()){label="Music";value=musicEnabled?"On":"Off";}
     else if(i==muteSettingItem()){label="Mute";value=soundMuted?"On":"Off";}
+    else if(i==wirelessSettingItem()){label="Wireless";value=">";}
+    else if(i==lightsSettingItem()){label="Lights";value=">";}
     else if(i==3&&goingOut){label="Drink goal";value=drinkGoal?goal:"Off";}
     else {label="Appearance";value=UITheme::name(menuTheme.preset);}
     row(44+(i-settingsTop)*22,label,value,settingItem==i);
   }
   if(settingsTop)c().fillTriangle(235,32,232,36,238,36,ACCENT);
   if(settingsTop+4<count)c().fillTriangle(235,115,232,111,238,111,ACCENT);
-  footer(settingItem==consoleNameSettingItem()?"A: RENAME     B: BACK":
+  footer(settingItem>=wirelessSettingItem()?"A: OPEN    B: BACK":settingItem==consoleNameSettingItem()?"A: RENAME     B: BACK":
          settingItem==(goingOut?4:3)?"A: APPEARANCE    B: BACK":"LEFT / RIGHT: CHANGE   B: BACK");
 }
 
@@ -473,7 +477,7 @@ bool render(uint32_t now) {
   if(screen==PLAYING||screen==BLOCKS_PLAYING||screen==NEW_PLAYING||screen==DOOM_RUNNING)return false;
   usePalette(menuTheme);
   c().setRotation(((portraitScreen()?3:0)+(flipped?2:0))&3);c().fillScreen(BG);
-  switch(screen){case GROUP_SCREEN:together();break;case STATISTICS:stats();break;case SAVE_BROWSER:saveBrowser();break;case HOME:library(false);break;case LIBRARY_CATALOG:catalog();break;case PARTY_LIBRARY:library(true);break;case SYSTEM_MENU:systemMenu();break;
+  switch(screen){case GROUP_SCREEN:together();break;case STATISTICS:stats();break;case SAVE_BROWSER:saveBrowser();break;case HOME:if(TFTLibrary::atHome())catalog();else library(false);break;case LIBRARY_CATALOG:catalog();break;case PARTY_LIBRARY:library(true);break;case SYSTEM_MENU:systemMenu();break;
     case SETTINGS:settings();break;case CONTROLS:controls();break;case BUTTON_TEST:buttonTest();break;case CONTINUE_PROMPT:continuePrompt();break;
     case APPEARANCE:appearance();break;case COLOR_EDITOR:colorEditor();break;
     case LIGHT_APP:lights();break;case WIRELESS_LINK:wireless(now);break;

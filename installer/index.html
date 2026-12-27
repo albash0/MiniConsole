@@ -3,21 +3,38 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>MiniConsole Installer</title>
+  <title>MiniConsole — Pocket Arcade</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <header class="masthead">
     <div class="mark" aria-hidden="true"><span></span><i></i></div>
-    <div>MiniConsole<span class="head-divider"></span><span class="head-tool">Firmware installer</span></div>
-    <a href="https://github.com/albash0/MiniConsole" class="source-link">Project on GitHub ↗</a>
+    <a href="#overview" class="brand">MiniConsole</a>
+    <nav aria-label="Main navigation">
+      <a href="#installer">Installer</a>
+      <a href="#hardware">Hardware</a>
+      <a href="#releases">Releases</a>
+    </nav>
   </header>
-  <main class="workspace">
-    <div class="intro">
-      <div>
-        <h1>Set up your console</h1>
-        <p>Choose a preset, make it yours, and install it over USB.</p>
+  <main>
+    <section class="project-hero" id="overview" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <h1 id="hero-title">MiniConsole</h1>
+        <p>A pocket arcade you can build. Play on a color TFT or the original OLED handheld, then customize your game library and update it over USB.</p>
+        <a class="primary install-link" href="#installer">Open firmware installer</a>
+        <a class="hero-source" href="https://github.com/albash0/MiniConsole">View on GitHub ↗</a>
       </div>
+      <figure>
+        <img src="photos/finished-oled-and-tft-angle.jpg" alt="Assembled TFT MiniConsole in front of an earlier OLED MiniConsole">
+        <figcaption>Color TFT and original OLED consoles</figcaption>
+      </figure>
+    </section>
+    <section class="workspace installer-section" id="installer" aria-labelledby="setup-title">
+      <div class="intro">
+        <div>
+          <h2 id="setup-title">Set up your console</h2>
+          <p>Choose your display and games, then install over USB.</p>
+        </div>
       <div class="screen-picker" aria-label="Console display">
         <button type="button" data-display="tft" aria-pressed="true">1.14″ TFT</button>
         <button type="button" data-display="oled" aria-pressed="false">0.96″ OLED</button>
@@ -74,6 +91,30 @@
       </aside>
     </div>
     <noscript><p>JavaScript is required to customize a preset or flash over USB.</p></noscript>
+    </section>
+    <section class="project-details" id="hardware" aria-labelledby="hardware-title">
+      <h2 id="hardware-title">Hardware and cases</h2>
+      <div class="project-cards">
+        <article>
+          <img src="photos/oled-protoboard-to-tft-pcb.jpg" alt="An OLED protoboard prototype and a custom TFT carrier PCB" loading="lazy">
+          <h3>From OLED to TFT</h3>
+          <p>Compare the original OLED layout with the color TFT carrier.</p>
+          <a href="https://github.com/albash0/MiniConsole#hardware">See the hardware files ↗</a>
+        </article>
+        <article>
+          <img src="photos/tft-enclosure-fit-test.jpg" alt="A printed white TFT case during a display and button fit test" loading="lazy">
+          <h3>Printable cases</h3>
+          <p>Browse printable shell parts and assembly measurements.</p>
+          <a href="https://github.com/albash0/MiniConsole/tree/main/hardware/case">Browse case files ↗</a>
+        </article>
+      </div>
+    </section>
+    <section class="project-details release-section" id="releases" aria-labelledby="releases-title">
+      <h2 id="releases-title">Firmware releases</h2>
+      <p>Choose a version in the installer to update, reinstall, or download its image.</p>
+      <a href="https://github.com/albash0/MiniConsole/blob/main/CHANGELOG.md">Release notes ↗</a>
+      <a href="https://github.com/albash0/MiniConsole/releases">GitHub releases ↗</a>
+    </section>
   </main>
   <dialog id="save-dialog">
     <form id="save-form">

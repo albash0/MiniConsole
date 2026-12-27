@@ -1,5 +1,11 @@
 # MiniConsole
 
+## TFT home in v5.1.0
+
+Use Up and Down to choose Recently played, Favorites, or Arcade. Press A to open the row. On a game card, Down toggles its favorite and Up returns to the home list. The System menu still has All games for access to the complete installed library. Open System → Settings for display, audio, sleep, wireless, and lights.
+
+Use v5.1.0 on every console in a Pocket Partners room. For Switchback Sprint Endless, generate a fresh challenge code and compare scores within the same firmware version.
+
 ## v5.0.0 · Original 1.14-inch TFT
 
 Press **B** at Home to open System. **Up** opens the library, where **Right** is a shortcut to Play Together. The firmware uses the original six-button mapping. It needs no new PCB features.
@@ -21,7 +27,7 @@ The normal game exit returns the party to the lobby. In Switchback pause with Do
 
 **System → Saved games** lists one run each for Snake, Tetris, Breakout, Invaders, Sokoban, Micro Motorways and Oregon Trail. Pause to save, then leave with B. Select a saved run with Up/Down and A. Starting a fresh run or finishing it clears only that title's slot. The old v4 checkpoint remains readable. Boot resume still only appears after powering off or sleeping in a game with a checkpoint.
 
-From a solo pause screen, press **Right** to change brightness, sound, music, auto sleep or sleep immediately. Use the Resume row where Right normally changes a gameplay option. In portrait Tetris use the console's normal landscape Right button. B returns to pause. Sleep ends a Switchback run. Game Boy uses cartridge saves. The same shortcuts are available under **System → Quick settings**.
+From a solo pause screen, press **Right** to change brightness, sound, music, auto sleep or sleep immediately. Use the Resume row where Right normally changes a gameplay option. In portrait Tetris use the console's normal landscape Right button. B returns to pause. Sleep ends a Switchback run. Game Boy uses cartridge saves.
 
 ### Statistics
 
@@ -54,7 +60,7 @@ Wireless sessions, decorative lighting, ROM uploads, and open USB serial
 sessions keep the console awake. Wake the console before starting a USB
 firmware update if it has already gone to sleep.
 
-**System → Wireless** sets the multiplayer channel (1, 6, or 11) and radio mode.
+**System → Settings → Wireless** opens the channel and radio controls on TFT. On OLED, use **System → Wireless**.
 The default is channel 6 in Standard mode. Use the same settings on each console.
 Open **Link Test** on two consoles to compare received signal and recent packet loss.
 Long Range uses a slower radio rate and needs updated ESP32 firmware on both consoles.

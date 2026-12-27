@@ -5,7 +5,7 @@
 
 namespace SwitchbackApp {
 constexpr char RecordKey[] = "railBest";
-constexpr char DistanceKey[] = "railEndless";
+constexpr char DistanceKey[] = "railEndless2";
 constexpr char CarKey[] = "sprintCar";
 // Revised solo circuits have their own records. The earlier times remain in flash.
 constexpr const char *CourseRecords[][Switchback::CourseCount] = {
@@ -14,7 +14,7 @@ constexpr const char *CourseRecords[][Switchback::CourseCount] = {
   {"railRocket", "cliffRocket2", "floodRocket2"},
   {"railRally", "cliffRally2", "floodRally2"},
 };
-constexpr const char *DistanceRecords[] = {DistanceKey, "endVector", "endRocket", "endRally"};
+constexpr const char *DistanceRecords[] = {DistanceKey, "endVector2", "endRocket2", "endRally2"};
 static_assert(sizeof(CourseRecords) / sizeof(*CourseRecords) == Switchback::CarCount &&
               sizeof(DistanceRecords) / sizeof(*DistanceRecords) == Switchback::CarCount,
               "Each car has separate lap and distance records");
@@ -91,8 +91,8 @@ inline void saveGhost() {
 
 inline void loadChallengeBest() {
   uint32_t saved[2]{};
-  if (storageReady && prefs.getBytesLength("sprintChal1") == sizeof(saved))
-    prefs.getBytes("sprintChal1", saved, sizeof(saved));
+  if (storageReady && prefs.getBytesLength("sprintChal2") == sizeof(saved))
+    prefs.getBytes("sprintChal2", saved, sizeof(saved));
   challengeBest = saved[0] == challengeKey() ? saved[1] : 0;
   challengeBestKey = challengeKey();
 }
@@ -283,7 +283,7 @@ inline void solo(uint32_t now) {
       if (newRecord) {
         challengeBest = endless.metres();
         const uint32_t saved[] = {challengeBestKey, challengeBest};
-        if (storageReady) prefs.putBytes("sprintChal1", saved, sizeof(saved));
+        if (storageReady) prefs.putBytes("sprintChal2", saved, sizeof(saved));
       }
     } else if (survival) {
       newRecord = endless.metres() > distanceRecord;

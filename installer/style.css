@@ -107,3 +107,32 @@ dialog form > label, .dialog-actions { margin-top: 14px; }
   .panel { padding: 13px; }
   .game-list, .fields { grid-template-columns: 1fr; }
 }
+
+.brand { color: white; text-decoration: none; }
+.masthead nav { margin-left: auto; display: flex; gap: clamp(10px, 3vw, 30px); }
+.masthead nav a { color: #dfe6ff; font-size: .88rem; text-decoration: none; }
+.masthead nav a:hover { text-decoration: underline; }
+.project-hero { display: grid; grid-template-columns: .89fr 1.11fr; gap: 36px; align-items: center; max-width: 1128px; padding: 54px 24px 25px; margin: auto; }
+.hero-copy h1 { font-size: clamp(2.85rem, 8vw, 6rem); }
+.hero-copy p { max-width: 35ch; font-size: 1.1rem; margin: 16px 0 24px; }
+.install-link { display: inline-block; text-decoration: none; padding: 11px 16px; border-radius: 7px; }
+.hero-source { display: inline-block; margin: 14px 0 0 14px; color: var(--accent); }
+.project-hero figure { position: relative; margin: 0; border-radius: 16px; overflow: hidden; background: #e6e6ef; }
+.project-hero img { width: 100%; display: block; aspect-ratio: 1.6; object-fit: cover; }
+.project-hero figcaption { position: absolute; bottom: 0; left: 0; background: #19243a; color: #f4f6fb; padding: 7px 11px; font-size: .75rem; }
+#setup-title, .project-details h2 { font-size: clamp(1.65rem, 4vw, 2.3rem); }
+.project-details { max-width: 1128px; margin: 0 auto; padding: 10px 24px 45px; }
+.project-details h2 { margin-bottom: 16px; }
+.project-details a { color: var(--accent); }
+.project-cards { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 18px; }
+.project-cards article { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.project-cards img { display: block; width: 100%; aspect-ratio: 2; object-fit: cover; }
+.project-cards h3 { margin: 16px 18px 5px; }
+.project-cards p { margin: 0 18px 12px; }
+.project-cards a { display: inline-block; margin: 0 18px 19px; }
+.release-section p { margin-bottom: 14px; }
+.release-section a { margin-right: 22px; }
+@media (max-width: 670px) {
+  .project-hero { grid-template-columns: 1fr; padding-top: 30px; gap: 20px; }
+  .project-cards { grid-template-columns: 1fr; }
+}

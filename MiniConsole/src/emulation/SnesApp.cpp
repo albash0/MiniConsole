@@ -1,5 +1,6 @@
 #if defined(MINICONSOLE_TFT114) && !defined(MINICONSOLE_LEGACY_DOOM)
 #include "SnesApp.h"
+#include "SnesScale.h"
 #include <Arduino.h>
 #include <esp_heap_caps.h>
 
@@ -15,8 +16,10 @@ Cartridge::Info cart{};
 const char *error = nullptr;
 namespace {
 uint16_t *output = nullptr;
+FrameScale<Width, Height> scaler;
 #ifdef MINICONSOLE_USB_BENCH
 uint8_t *probe = nullptr;
+uint32_t coreMicros = 0, scaleMicros = 0;
 #endif
 uint32_t nextFrame = 0, total = 0, drawn = 0;
 uint16_t buttonMask = 0, pulse = 0;
@@ -34,6 +37,9 @@ static bool boot(const uint8_t *rom, size_t size, bool hirom) {
     return false;
   }
   total = drawn = 0;
+#ifdef MINICONSOLE_USB_BENCH
+  coreMicros = scaleMicros = 0;
+#endif
   resume(0);
   Serial.printf("SNES started %u bytes, PSRAM free=%u\n", unsigned(size), ESP.getFreePsram());
   return true;
@@ -101,16 +107,23 @@ bool frame(uint32_t now, bool flipped) {
   nextFrame += period;
   if (int32_t(now - nextFrame) > int32_t(period * 4)) nextFrame = now - period;
   int w, h;
+#ifdef MINICONSOLE_USB_BENCH
+  const uint32_t begin = micros();
+#endif
   const auto *source = miniSnesFrame(buttonMask | pulse, render, &w, &h);
+#ifdef MINICONSOLE_USB_BENCH
+  const uint32_t scaledAt = micros();
+  coreMicros += scaledAt - begin;
+#endif
   if (pulseFrames && !--pulseFrames) pulse = 0;
   ++total;
   if (!render) { ++skipped; return false; }
   skipped = 0;
   ++drawn;
-  for (int y = 0; y < Height; ++y) {
-    const uint16_t *row = source + ((flipped ? Height - 1 - y : y) * h / Height) * 512;
-    for (int x = 0; x < Width; ++x) output[y * Width + x] = row[(flipped ? Width - 1 - x : x) * w / Width];
-  }
+  scaler.copy(output, source, 512, w, h, flipped);
+#ifdef MINICONSOLE_USB_BENCH
+  scaleMicros += micros() - scaledAt;
+#endif
   return true;
 }
 
@@ -120,6 +133,10 @@ void status() {
   Serial.printf("SNES active=%u frames=%lu drawn=%lu psram=%u center=%04X\n",
       output != nullptr, (unsigned long)total, (unsigned long)drawn, ESP.getFreePsram(),
       output && drawn ? output[Height / 2 * Width + Width / 2] : 0);
+#ifdef MINICONSOLE_USB_BENCH
+  Serial.printf("SNES average core=%lu us/frame, scaling=%lu us/drawn frame\n",
+      (unsigned long)(total ? coreMicros / total : 0), (unsigned long)(drawn ? scaleMicros / drawn : 0));
+#endif
 }
 }
 #endif

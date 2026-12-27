@@ -11,8 +11,8 @@ void listPosition(int index,int count){
 }
 void systemMenu(){
   heading(AutoSleepApp::manualFailed?"SLEEP FAILED":"SYSTEM");
-  const char *items[SYSTEM_ITEM_COUNT]={"Settings","Play Together","Saved games","Statistics","Quick settings",
-    "How to play","Button test","Wireless","Lights","Sleep now"};
+  const char *items[SYSTEM_ITEM_COUNT]={"Settings","Play Together","Saved games","Statistics","All games",
+    "How to play","Button test","Sleep now"};
   listPosition(systemItem,SYSTEM_ITEM_COUNT);
   const int start=scrollStart(systemItem,SYSTEM_ITEM_COUNT);
   for(int i=start;i<start+5;++i)compactRow(43+(i-start)*18,items[i],systemItem==i?">":nullptr,systemItem==i);

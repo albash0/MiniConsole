@@ -1,0 +1,31 @@
+name: Publish firmware release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      RELEASE_VERSION: ${{ github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify release and build download archives
+        run: |
+          python3 tools/package_release.py "$RELEASE_VERSION"
+          python3 tools/build_installer.py --from-builds --build-root "installer/firmware/$RELEASE_VERSION" --boot-app installer/firmware/common/boot_app0.bin
+      - name: Publish tagged GitHub release
+        run: |
+          if gh release view "$RELEASE_VERSION" >/dev/null 2>&1; then
+            gh release edit "$RELEASE_VERSION" --notes-file release-out/notes.md
+            gh release upload "$RELEASE_VERSION" release-out/*.zip release-out/SHA256SUMS --clobber
+          else
+            gh release create "$RELEASE_VERSION" release-out/*.zip release-out/SHA256SUMS --verify-tag --title "MiniConsole $RELEASE_VERSION" --notes-file release-out/notes.md
+          fi

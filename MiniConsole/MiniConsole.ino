@@ -38,6 +38,7 @@
 #include "BlocksGame.h"
 #include "BlockBattle.h"
 #include "BattleRadio.h"
+#include "ExpansionInterfaces.h"
 static_assert(BattleRadio::MAX_PACKET>=240,"Shared room packets fit the radio queue");
 #include "PartnersLink.h"
 #include "BreakoutGame.h"
@@ -63,15 +64,17 @@ constexpr int OLED_SDA = 9, OLED_SCL = 8;
 #else
 #define GAME_LOG(...) Serial.printf(__VA_ARGS__)
 #endif
-constexpr char FIRMWARE_VERSION[] = "v5.0.0";
+constexpr char FIRMWARE_VERSION[] = "v5.1.0";
 enum SystemItem : uint8_t {
   SYSTEM_SETTINGS,
 #ifdef MINICONSOLE_TFT114
-  SYSTEM_HUB, SYSTEM_SAVES, SYSTEM_STATS, SYSTEM_QUICK,
+  SYSTEM_HUB, SYSTEM_SAVES, SYSTEM_STATS, SYSTEM_LIBRARY,
 #endif
-  SYSTEM_CONTROLS, SYSTEM_BUTTON_TEST, SYSTEM_WIRELESS, SYSTEM_LIGHTS,
+  SYSTEM_CONTROLS, SYSTEM_BUTTON_TEST,
 #ifdef MINICONSOLE_TFT114
   SYSTEM_SLEEP,
+#else
+  SYSTEM_WIRELESS, SYSTEM_LIGHTS,
 #endif
   SYSTEM_ITEM_COUNT
 };
@@ -379,6 +382,11 @@ uint8_t brightnessSettingItem() { return autoSleepSettingItem() - 1; }
 #endif
 uint8_t musicSettingItem() { return settingsCount()-2; }
 uint8_t muteSettingItem() { return settingsCount()-1; }
+#ifdef MINICONSOLE_TFT114
+uint8_t wirelessSettingItem() { return settingsCount(); }
+uint8_t lightsSettingItem() { return wirelessSettingItem() + 1; }
+uint8_t visibleSettingsCount() { return lightsSettingItem() + 1; }
+#endif
 
 bool saveSoundMuted(bool muted, uint32_t now) {
   // Apply mute immediately, then verify its single persistent key. A failed
@@ -830,7 +838,7 @@ void startGame(uint32_t now) {
   won = newBest = false;
   changeScreen(PLAYING);
   lastStep = now;
-  Serial.println("Snake started");
+  GAME_LOG("Snake started\n");
 }
 
 void finishGame(bool victory) {
@@ -895,7 +903,7 @@ void startBlocks(uint32_t now) {
   resetBlocksTimers(now);
   changeScreen(BLOCKS_PLAYING);
   sound.restartMusic(now);
-  Serial.println("Tetris started (portrait, D-pad at bottom)");
+  GAME_LOG("Tetris started (portrait, D-pad at bottom)\n");
 }
 
 void saveBlocksBest() {
@@ -1282,6 +1290,11 @@ void handleInput(uint32_t now) {
     }
   } else if (screen == HOME) {
 #ifdef MINICONSOLE_TFT114
+    if (TFTLibrary::atHome()) {
+      if (buttons[RIGHT].pressed) TogetherApp::open();
+      else TFTLibrary::catalog(now);
+      return;
+    }
     if (buttons[UP].pressed) { TFTLibrary::open(); return; }
     if (buttons[DOWN].pressed) { TFTLibrary::toggle(now); return; }
     if (buttons[LEFT].pressed || buttons[RIGHT].pressed) {
@@ -1357,13 +1370,15 @@ void handleInput(uint32_t now) {
         case SYSTEM_SETTINGS: changeScreen(SETTINGS); break;
         case SYSTEM_CONTROLS: controlsPage = menuItem; changeScreen(CONTROLS); break;
         case SYSTEM_BUTTON_TEST: changeScreen(BUTTON_TEST); testEnteredAt = now; break;
+#ifndef MINICONSOLE_TFT114
         case SYSTEM_WIRELESS: WirelessApp::open(); break;
         case SYSTEM_LIGHTS: ConsoleLight::open(); break;
+#endif
 #ifdef MINICONSOLE_TFT114
         case SYSTEM_HUB: TogetherApp::open();break;
         case SYSTEM_SAVES: SaveBrowser::open();break;
         case SYSTEM_STATS: PlayStats::page=PlayStats::focus=0;changeScreen(STATISTICS);break;
-        case SYSTEM_QUICK: QuickPanel::open();break;
+        case SYSTEM_LIBRARY: TFTLibrary::shelf = TFTLibrary::All;changeScreen(HOME);break;
         case SYSTEM_SLEEP: AutoSleepApp::requestSleep(); break;
 #endif
       }
@@ -1372,11 +1387,22 @@ void handleInput(uint32_t now) {
     WirelessApp::handle(now);
   } else if (screen == SETTINGS) {
     if (buttons[B].pressed) { changeScreen(SYSTEM_MENU); return; }
+#ifdef MINICONSOLE_TFT114
+    uint8_t count = visibleSettingsCount();
+#else
     uint8_t count = settingsCount();
+#endif
     if (settingItem >= count) settingItem = 0;
     if (buttons[UP].pressed) settingItem = (settingItem + count - 1) % count;
     if (buttons[DOWN].pressed) settingItem = (settingItem + 1) % count;
 #ifdef MINICONSOLE_TFT114
+    if (settingItem == wirelessSettingItem() || settingItem == lightsSettingItem()) {
+      if (buttons[A].pressed) {
+        if (settingItem == wirelessSettingItem()) WirelessApp::open();
+        else ConsoleLight::open();
+      }
+      return;
+    }
     if(settingItem==(goingOut?4:3)) {
       if(buttons[A].pressed){pendingTheme=menuTheme;appearanceItem=0;appearanceSaveFailed=false;changeScreen(APPEARANCE);}
       return;
@@ -2547,6 +2573,9 @@ void setup() {
     drinkGoal = prefs.getUChar("drinkGoal", 0);
     if (drinkGoal > MAX_DRINK_GOAL) drinkGoal = 0;
   }
+#ifdef MINICONSOLE_TFT114
+  if (goingOut) TFTLibrary::shelf = TFTLibrary::All;
+#endif
   screen = goingOut ? DRINK_COUNTER : HOME;
   const bool powerOn = reset == ESP_RST_POWERON;
   bootResumeGame = storageReady ? prefs.getUChar(BOOT_RESUME_KEY, NO_BOOT_RESUME) : NO_BOOT_RESUME;
@@ -2756,6 +2785,7 @@ void loop() {
 #if defined(MINICONSOLE_USB_BENCH) && !defined(MINICONSOLE_HOST_TEST) && !defined(MINICONSOLE_NO_DOOM)
   if (doomDumpRequested && displayReady) { doomDumpRequested = false; dumpOLEDFrame(); }
 #endif
+#if !defined(MINICONSOLE_SNES) || defined(MINICONSOLE_USB_BENCH)
   if (now - lastStatus >= 5000) {
     uint32_t elapsed = now - lastStatus;
     uint32_t fpsTimes10 = frameCount * 10000 / elapsed;
@@ -2771,6 +2801,7 @@ void loop() {
                   (unsigned long)averageTransfer, (unsigned long)(now / 1000), FIRMWARE_VERSION);
     frameCount = transferMicros = 0;
   }
+#endif
   sound.setMusic(musicEnabled&&screen==BLOCKS_PLAYING&&(!battleMode||!battle.frozen(millis())),millis());
   sound.update(millis());
   delay(1);

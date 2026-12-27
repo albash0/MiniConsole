@@ -185,9 +185,42 @@ void splash(const Camera &cam, const Trial &race, uint32_t now) {
   }
 }
 
+// Features share the road's world projection, so their shadows and surfaces
+// stay anchored as the camera turns. They enter the same painter list as cars.
+void roadsideStructure(const Camera &cam, Point p, Terrain terrain, unsigned detail) {
+  const bool tower = terrain == Terrain::Rail || terrain == Terrain::Salt;
+  const int width = tower ? 13 : 26;
+  const int height = tower ? 24 : 12;
+  const Pixel foot = cam.project(p), roof = cam.project(p,height);
+  const CoursePaint &ink = paint(terrain);
+  c().drawFastHLine(foot.x-width/2+5,foot.y+4,width,Dark);
+  c().fillRect(foot.x-width/2,roof.y,width,foot.y-roof.y,ink.asphalt);
+  c().fillTriangle(roof.x-width/2-2,roof.y,roof.x,roof.y-6,roof.x+width/2+2,roof.y,ink.edge);
+  c().drawFastHLine(roof.x-3,roof.y+4,7,Gold);
+  if (tower) c().fillCircle(roof.x,roof.y-8,2,detail%2?Aqua:Gold);
+}
+
+void roadsideDetail(const Camera &cam, Point p, Terrain terrain, unsigned detail) {
+  const auto base=cam.project(p);
+  if (terrain==Terrain::Cliff || terrain==Terrain::Salt) {
+    const auto top=cam.project(p,9+detail%7);
+    c().fillTriangle(base.x-7,base.y,top.x,top.y,base.x+6,base.y,terrain==Terrain::Salt?0xEFFD:0xC570);
+    return;
+  }
+  for (int i=-1;i<=1;++i) {
+    const Point q=p+Point{float(9*i),float(i*i*3)};
+    const Pixel foot=cam.project(q), top=cam.project(q,terrain==Terrain::Rail?9:5+float(detail%4));
+    line(foot,top,terrain==Terrain::Rail?Edge:0x5E66);
+    if (terrain==Terrain::Rail) c().drawFastHLine(top.x-2,top.y,5,Gold);
+    else line(foot,cam.project(q+Point{4,-4},5),0x7F48);
+  }
+}
+
 void landmark(const Camera &cam, Point p, Terrain terrain, unsigned variant) {
   const Point offset = p - cam.position;
   if (dot(offset,offset) > 230*230) return;
+  if (variant%7==0) { roadsideStructure(cam,p,terrain,variant); return; }
+  if (variant%7==3 || variant%7==5) { roadsideDetail(cam,p,terrain,variant); return; }
   if (terrain == Terrain::Rail) {
     container(cam,{p.x-12,p.y-19,24,float(33+variant%4*6),bool(variant%3)});
   } else if (terrain == Terrain::Cliff) {

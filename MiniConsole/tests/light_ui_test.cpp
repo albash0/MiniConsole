@@ -49,12 +49,17 @@ int main() {
   checkLibrary();
   press(B);
   assert(screen == SYSTEM_MENU);
-  press(UP);
-  assert(systemItem == SYSTEM_ITEM_COUNT - 1);
 #ifdef MINICONSOLE_TFT114
+  systemItem = SYSTEM_SETTINGS;
+  press(A);
+  assert(screen == SETTINGS);
+  settingItem = wirelessSettingItem();
+  press(DOWN);
+  assert(settingItem == lightsSettingItem());
+#else
   press(UP);
-#endif
   assert(systemItem==SYSTEM_LIGHTS);
+#endif
   press(A);
   assert(screen == LIGHT_APP);
   render(clockNow);
@@ -80,7 +85,12 @@ int main() {
   press(RIGHT, true);
   assert(rgbRed == 127 && prefs.getBytesLength(ConsoleLight::KEY) == 0);
   press(B);
-  assert(screen == SYSTEM_MENU && prefs.getUShort(ConsoleLight::KEY, 0xffff) == ConsoleLight::current.packed());
+#ifdef MINICONSOLE_TFT114
+  assert(screen == SETTINGS && settingItem == lightsSettingItem());
+#else
+  assert(screen == SYSTEM_MENU);
+#endif
+  assert(prefs.getUShort(ConsoleLight::KEY, 0xffff) == ConsoleLight::current.packed());
   setup();
   assert(ConsoleLight::current.enabled && rgbRed == 127 && !rgbGreen && !rgbBlue);
   assert(!strcmp(consoleName, "Test Name"));
@@ -91,7 +101,12 @@ int main() {
   press(B);
   assert(screen == LIGHT_APP && ConsoleLight::saveFailed);
   press(B);
-  assert(screen == SYSTEM_MENU && !ConsoleLight::Settings::unpack(prefs.getUShort(ConsoleLight::KEY, 0xffff)).enabled);
+#ifdef MINICONSOLE_TFT114
+  assert(screen == SETTINGS);
+#else
+  assert(screen == SYSTEM_MENU);
+#endif
+  assert(!ConsoleLight::Settings::unpack(prefs.getUShort(ConsoleLight::KEY, 0xffff)).enabled);
   prefs.putUShort(ConsoleLight::KEY, 0xffff);
   setup();
   assert(!ConsoleLight::current.enabled && ConsoleLight::current.level == 2 && rgbRed == 0);

@@ -4,6 +4,9 @@
 
 int main() {
   setup();
+#ifdef MINICONSOLE_TFT114
+  TFTLibrary::shelf = TFTLibrary::All;
+#endif
   menuItem=SWITCHBACK;
   changeScreen(HOME);
   buttons[A].pressed=true;

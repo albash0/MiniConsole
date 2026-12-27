@@ -6,7 +6,11 @@ constexpr const char *Titles[] = {"All games", "Favorites", "Recent", "Arcade", 
 constexpr uint8_t RecentCount = 5;
 constexpr uint8_t EmptySlot = 15;
 constexpr uint32_t EmptyRecent = 0xfffff;
-Shelf shelf = All, choice = All;
+constexpr Shelf HomeShelves[] = {Recent, Favorites, Arcade};
+constexpr uint8_t HomeCount = sizeof(HomeShelves) / sizeof(*HomeShelves);
+Shelf shelf = ShelfCount;
+uint8_t choice = 0;
+bool atHome() { return shelf == ShelfCount; }
 uint16_t starred = 0;
 uint32_t played = EmptyRecent;
 bool saveFailed = false;
@@ -79,7 +83,8 @@ uint8_t currentIndex(const uint8_t *games, uint8_t count) {
 }
 
 void load() {
-  shelf = choice = All;
+  shelf = ShelfCount;
+  choice = 0;
   starred = storageReady ? prefs.getUShort("favorites", 0) : 0;
   played = storageReady ? prefs.getUInt("recentGames", EmptyRecent) : EmptyRecent;
   saveFailed = false;
@@ -105,6 +110,8 @@ void record(uint8_t game) {
   saveFailed = !storageReady || prefs.putUInt("recentGames", played) != sizeof(played);
 }
 
+void open();
+
 void toggle(uint32_t now) {
   starred ^= 1u << slot(menuItem);
   saveFailed = !storageReady || prefs.putUShort("favorites", starred) != sizeof(starred);
@@ -112,28 +119,40 @@ void toggle(uint32_t now) {
   if (shelf != Favorites || favorite(menuItem)) return;
   uint8_t games[GAME_COUNT];
   if (list(Favorites, games)) menuItem = games[0];
-  else shelf = All;
+  else open();
 }
 
 void open() {
-  choice = shelf;
+  shelf = ShelfCount;
   changeScreen(LIBRARY_CATALOG);
 }
 
 void catalog(uint32_t now) {
-  if (buttons[B].pressed) { changeScreen(HOME); return; }
+  if (buttons[B].pressed) { changeScreen(SYSTEM_MENU); return; }
   const int direction = int(buttons[DOWN].pressed) - int(buttons[UP].pressed);
   if (direction) {
-    choice = Shelf((choice + ShelfCount + direction) % ShelfCount);
+    choice = (choice + HomeCount + direction) % HomeCount;
     playSound(Sound::Navigate, now);
   }
-  if (!buttons[A].pressed) return;
+  if (buttons[A].pressed) menuAPending = true;
+  if (!menuAPending) return;
+  if (buttons[A].held) {
+    if (now - buttons[A].heldAt >= OUT_HOLD_MS) {
+      menuAPending = false;
+      if (goingOut || saveGoingOut(true, drinkCount)) {
+        shelf = All;
+        changeScreen(DRINK_COUNTER);
+      }
+    }
+    return;
+  }
+  menuAPending = false;
   uint8_t games[GAME_COUNT];
-  const uint8_t count = list(choice, games);
+  const Shelf selectedShelf = HomeShelves[choice];
+  const uint8_t count = list(selectedShelf, games);
   if (!count) { playSound(Sound::Error, now); return; }
-  if (choice == Recent || choice == Favorites) menuItem = games[0];
-  else menuItem = games[currentIndex(games, count)];
-  shelf = choice;
+  menuItem = games[0];
+  shelf = selectedShelf;
   changeScreen(HOME);
 }
 

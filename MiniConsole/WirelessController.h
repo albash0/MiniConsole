@@ -77,7 +77,14 @@ void handle(uint32_t now) {
     return;
   }
 
-  if (buttons[B].pressed) { changeScreen(SYSTEM_MENU); return; }
+  if (buttons[B].pressed) {
+#ifdef MINICONSOLE_TFT114
+    changeScreen(SETTINGS);
+#else
+    changeScreen(SYSTEM_MENU);
+#endif
+    return;
+  }
   if (buttons[UP].pressed) selected = (selected + ROW_COUNT - 1) % ROW_COUNT;
   if (buttons[DOWN].pressed) selected = (selected + 1) % ROW_COUNT;
   if (selected == TEST_ROW) {

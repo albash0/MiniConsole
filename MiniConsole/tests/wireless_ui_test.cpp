@@ -50,10 +50,17 @@ int main() {
   assert(BattleRadio::gameProfile.packed() == 6);
   assert(BattleRadio::Profile::unpack(0x83).packed() == 6);
 
+#ifdef MINICONSOLE_TFT114
+  changeScreen(SETTINGS);
+  settingItem = muteSettingItem();
+  press(DOWN, 100);
+  assert(settingItem == wirelessSettingItem());
+#else
   changeScreen(SYSTEM_MENU);
   systemItem = SYSTEM_BUTTON_TEST;
   press(DOWN, 100);
   assert(systemItem == SYSTEM_WIRELESS);
+#endif
   render(100);
   press(A, 110);
   assert(screen == WIRELESS_LINK && selected == CHANNEL_ROW);
@@ -91,7 +98,11 @@ int main() {
   press(B, 1950);
   assert(!testing && !BattleRadio::running && screen == WIRELESS_LINK);
   press(B, 2000);
+#ifdef MINICONSOLE_TFT114
+  assert(screen == SETTINGS && settingItem == wirelessSettingItem());
+#else
   assert(screen == SYSTEM_MENU && systemItem == SYSTEM_WIRELESS);
+#endif
 
   assert(DecorativeApp::radio() && BattleRadio::activeProfile.packed() == 6);
   BattleRadio::stop();

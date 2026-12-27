@@ -14,7 +14,7 @@ struct Challenge {
 };
 
 inline uint8_t codeCheck(uint32_t value) {
-  uint32_t check = 19; // Version 1 of the shared course generator.
+  uint32_t check = 23; // Version 2 uses the narrower Endless road and shorter clock.
   for (int i = 0; i < 25; ++i) {
     const bool mix = (check ^ value) & 1;
     check >>= 1;

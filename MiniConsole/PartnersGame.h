@@ -66,6 +66,7 @@ struct MovingPlat {
   int16_t range = 0;        // travel range in FP
   int16_t traveled = 0;     // distance traveled (0..range, then reverse)
   int16_t startX = 0, startY = 0;
+  bool returning = false;
 };
 
 struct Fan {
@@ -121,7 +122,7 @@ struct Game {
     if (x < 0 || x >= W || y < 0) return true;
     if (y >= H) return false;
     uint8_t t = tiles[y][x];
-    return t == WALL || t == MOVING || t == ONE_WAY ||
+    return t == WALL || t == ONE_WAY ||
            (t == GATE && !gate) ||
            (t >= CDOOR1 && t <= CDOOR4 && !cDoorOpen(t));
   }
@@ -133,6 +134,11 @@ struct Game {
     for (int r = y / (TILE * FP); r <= (y + h - 1) / (TILE * FP); ++r)
       for (int c = x / (TILE * FP); c <= (x + w - 1) / (TILE * FP); ++c)
         if (solid(c, r)) return true;
+    for (int k = 0; k < moverCount; ++k) {
+      const auto &platform = movers[k];
+      if (overlap(x, y, w, h, platform.x, platform.y, platform.w * TILE * FP, TILE * FP))
+        return true;
+    }
     if (!ignoreOneWay) {
       int bottom = (y + h - 1) / (TILE * FP);
       for (int c = x / (TILE * FP); c <= (x + w - 1) / (TILE * FP); ++c)
@@ -320,31 +326,30 @@ struct Game {
   void updateMovers() {
     for (int m = 0; m < moverCount; ++m) {
       auto &mp = movers[m];
-      int16_t nx = mp.startX + mp.dx * mp.traveled;
-      int16_t ny = mp.startY + mp.dy * mp.traveled;
-      mp.x = nx;
-      mp.y = ny;
-      mp.traveled += 2;
-      if (mp.traveled > mp.range) {
-        mp.dx = -mp.dx;
-        mp.dy = -mp.dy;
-        mp.traveled = mp.range;
-      }
-      int16_t mx = mp.x, my = mp.y, mw = mp.w * TILE * FP, mh = TILE * FP;
+      const int oldX = mp.x, oldY = mp.y;
+      mp.traveled = clamp(mp.traveled + (mp.returning ? -2 : 2), 0, mp.range);
+      mp.returning = mp.traveled == mp.range || (mp.returning && mp.traveled != 0);
+      mp.x = mp.startX + mp.dx * mp.traveled;
+      mp.y = mp.startY + mp.dy * mp.traveled;
+      const int dx = mp.x - oldX, dy = mp.y - oldY;
+      const int right = oldX + mp.w * TILE * FP;
       for (int i = 0; i < playerCount; ++i) {
-        auto &pl = players[i];
-        if (pl.grounded && pl.y + PH * FP <= my + mh && pl.y + PH * FP + FP >= my &&
-            pl.x + PW * FP > mx && pl.x < mx + mw) {
-          pl.x += mp.dx * 2;
-          pl.y += mp.dy * 2;
+        auto &player = players[i];
+        const int feet = player.y + PH * FP;
+        if (player.grounded && feet <= oldY && feet >= oldY - FP &&
+            player.x + PW * FP > oldX && player.x < right &&
+            !blocked(i, player.x + dx, player.y + dy, false, 0)) {
+          player.x += dx;
+          player.y += dy;
         }
       }
       for (int i = 0; i < crateCount; ++i) {
-        auto &cr = crates[i];
-        if (cr.y + TILE * FP <= my + mh && cr.y + TILE * FP + FP >= my &&
-            cr.x + TILE * FP > mx && cr.x < mx + mw) {
-          cr.x += mp.dx * 2;
-          cr.y += mp.dy * 2;
+        auto &crate = crates[i];
+        const int feet = crate.y + TILE * FP;
+        if (feet <= oldY && feet >= oldY - FP && crate.x + TILE * FP > oldX &&
+            crate.x < right && crateFits(i, crate.x + dx, crate.y + dy)) {
+          crate.x += dx;
+          crate.y += dy;
         }
       }
     }
@@ -460,7 +465,7 @@ struct Game {
         bool hit = false;
         if (cx >= 0 && cx < W && cy < H) {
           uint8_t t = tiles[cy][cx];
-          if (t == WALL || t == MOVING || (t == GATE && !gate) ||
+          if (t == WALL || (t == GATE && !gate) ||
               (t >= CDOOR1 && t <= CDOOR4 && !cDoorOpen(t))) hit = true;
           if (t == BREAKABLE) { hit = true; tiles[cy][cx] = AIR; }
         }
@@ -485,7 +490,7 @@ struct Game {
             tiles[y][x] = AIR;
           }
           if (t == SPIKE && touches(p, x, y)) stage = FAILED;
-          if (t == EXIT && touches(p, x, y)) atExit[i] = true;
+
         }
       }
     }
@@ -496,8 +501,18 @@ struct Game {
         if (tiles[y][x] == EXIT) { exitX = x; exitY = y; foundExit = true; }
     if (foundExit) {
       for (int i = 0; i < playerCount; ++i) {
-        if (overlap(players[i].x, players[i].y, PW * FP, PH * FP,
-                    exitX * TILE * FP, exitY * TILE * FP, TILE * FP, TILE * FP)) atExit[i] = true;
+        const Body &player = players[i];
+        const int playerCenter = player.x + PW * FP / 2;
+        const int doorCenter = (exitX * TILE + TILE / 2) * FP;
+        const int dx = playerCenter - doorCenter;
+        const int doorY = exitY * TILE * FP;
+        // Let a group stand together at the door instead of competing for the
+        // same single tile. A closed gate or wall still separates the group.
+        if (dx < -2 * TILE * FP || dx > 2 * TILE * FP ||
+            player.y < doorY - PH * FP || player.y > doorY + 2 * TILE * FP) continue;
+        const int left = dx < 0 ? playerCenter : doorCenter;
+        const int span = dx < 0 ? -dx : dx;
+        atExit[i] = !terrain(left, player.y + PH * FP / 2, span + 1, 1, true);
       }
     }
     if (stage == FAILED) { ++deaths; return; }
@@ -1081,7 +1096,7 @@ static const char *levelNames[LEVELS] = {
 };
 
 static const char *levelHints[LEVELS] = {
-  "Find the key. Both reach the door.",
+  "Find the key. Gather at the door.",
   "Stand on your partner for a boost.",
   "Hold a plate to open the gate.",
   "Push the crate onto the plate.",

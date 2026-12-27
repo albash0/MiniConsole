@@ -8,6 +8,9 @@ void dump(const char *name,uint32_t now){render(now);
 }
 void press(Key k,uint32_t t){for(auto &b:buttons)b=Button{};buttons[k].pressed=true;clockNow=t;handleInput(t);}
 int main(int argc,char **argv){if(argc>1)dir=argv[1];Preferences::flash.clear();setup();menuItem=SNAKE;startGame(100);press(A,200);assert(pauseSaved);auto solo=Preferences::flash.at("miniconsole/suspend");
+#ifdef MINICONSOLE_TFT114
+  TFTLibrary::shelf = TFTLibrary::All;
+#endif
  menuItem=PARTNERS;changeScreen(HOME);dump("partners-card",500);press(A,1000);assert(screen==PARTNERS_ROOM&&partnersChoosing);dump("partners-choose",1100);
  press(A,1200);assert(BattleRadio::running&&partners.link.host&&!partnersChoosing);
  PocketPartners::Session join;join.open(false,44,123,1200,0);uint8_t data[PocketPartners::PACKET_SIZE];uint8_t hm[]={1,2,3,4,5,6},jm[]={2,3,4,5,6,7};partners.write(data);assert(join.receive(hm,data,sizeof(data),1220));join.write(data);assert(partners.receive(jm,data,sizeof(data),1240));partners.write(data);assert(join.receive(hm,data,sizeof(data),1250));

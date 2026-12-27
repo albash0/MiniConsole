@@ -29,6 +29,10 @@ static void libraryAndPower() {
   Preferences::flash.clear();
   reboot();
   assert(screen == HOME && menuItem == SNAKE);
+  assert(TFTLibrary::atHome());
+  tap(UP); // Wrap from Recently played to Arcade.
+  tap(A);
+  assert(TFTLibrary::shelf == TFTLibrary::Arcade && menuItem == SNAKE);
   tap(DOWN);
   assert(TFTLibrary::favorite(SNAKE));
   tap(RIGHT);
@@ -40,14 +44,13 @@ static void libraryAndPower() {
   assert(screen == NEW_READY);
   reboot();
   assert(menuItem == SNAKE && TFTLibrary::favorite(SNAKE));
-  tap(UP);
-  assert(screen == LIBRARY_CATALOG);
+  assert(TFTLibrary::atHome());
   tap(DOWN);
   tap(A);
   assert(screen == HOME && TFTLibrary::shelf == TFTLibrary::Favorites);
   assert(menuItem == SNAKE);
   tap(DOWN);
-  assert(TFTLibrary::shelf == TFTLibrary::All && !TFTLibrary::favorite(SNAKE));
+  assert(TFTLibrary::atHome() && !TFTLibrary::favorite(SNAKE));
   uint8_t entries[GAME_COUNT];
   assert(TFTLibrary::list(TFTLibrary::Recent, entries) == 2 && entries[0] == SNAKE && entries[1] == BLOCKS);
   const uint16_t enabled = visibleGames;

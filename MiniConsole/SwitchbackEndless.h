@@ -5,10 +5,10 @@ namespace Switchback {
 struct EndlessRun {
   static constexpr int PointCount = 16;
   static constexpr uint32_t Segment = 48;
-  static constexpr float Width = 23;
+  static constexpr float Width = 20;
   static constexpr uint32_t FirstGate = 640, GateStep = 16, MaxGate = 864;
   static constexpr uint32_t ZoneLength = 2160;
-  static constexpr uint32_t ClockCap = 10000;
+  static constexpr uint32_t ClockCap = 8100;
 
   Trial car;
   Point road[PointCount]{};
@@ -73,7 +73,7 @@ struct EndlessRun {
     Point next = car.drive(input, tick, wet(car.car) ? 0.64f : 1.0f);
     RoadHit hit;
     for (int i = 1; i < PointCount; ++i) consider(hit, next, road[i - 1], road[i], Width - 3);
-    car.car = car.stayOnRoad(next, hit, tick);
+    car.car = car.stayOnRoad(next, hit, tick, 13);
     car.tickTimers(tick);
     if (!car.started) return;
 
@@ -85,7 +85,7 @@ struct EndlessRun {
       constexpr uint32_t MaxRamp = (MaxGate - FirstGate) / GateStep;
       const uint32_t difficulty = checkpoints < MaxRamp ? checkpoints : MaxRamp;
       // Longer gaps earn slightly more time, but still demand more pace.
-      const uint32_t bonus = 5280 + 26 * difficulty;
+      const uint32_t bonus = 4850 + 52 * difficulty;
       lastBonus = bonus < ClockCap - remaining ? bonus : ClockCap - remaining;
       remaining += lastBonus;
       if (car.charges < 3) ++car.charges;
@@ -129,17 +129,17 @@ private:
   Point nextPoint(Point last) {
     struct Bends { uint8_t lateral, response, minimum, variation; };
     constexpr Bends Profiles[] = {
-      {29, 17, 3, 3}, // Rail Yard: linked switchbacks
-      {36, 19, 3, 2}, // Cliff Road: steeper, sustained bends
-      {29, 14, 2, 5}, // Floodway: uneven meanders around wet lanes
-      {27, 23, 2, 2}, // Pine Pass: quick changes of direction
-      {27,  9, 4, 4}, // Salt Flats: broad curves linked by straightaways
+      {34, 21, 2, 3}, // Rail Yard: linked switchbacks
+      {39, 24, 2, 3}, // Cliff Road: steeper, sustained bends
+      {35, 19, 2, 4}, // Floodway: uneven meanders around wet lanes
+      {34, 28, 2, 2}, // Pine Pass: quick changes of direction
+      {31, 13, 3, 4}, // Salt Flats: broad curves linked by straightaways
     };
     const float y = last.y - Segment;
     const Terrain terrain = terrainAt(y);
     const Bends &profile = Profiles[uint8_t(terrain)];
     const uint32_t stage = worldAt(y) / 900;
-    const float ramp = stage < 10 ? stage : 10;
+    const float ramp = stage < 7 ? stage : 7;
     const bool newTerrain = terrain != lastTerrain;
     const bool nearEdge = target * (last.x + lateralStep) > 0 &&
                           std::fabs(last.x + lateralStep) > 112;

@@ -7,7 +7,11 @@ void down(Key key){pinLevels[BUTTON_PINS[key]]=LOW;tick();tick(18);}
 void up(Key key){pinLevels[BUTTON_PINS[key]]=HIGH;tick();tick(18);}
 void tap(Key key){down(key);up(key);}
 void reboot(){screen=HOME;checkpointAvailable=false;now=clockNow=0;for(auto &b:buttons)b=Button{};prefs=Preferences{};setup();}
-void openMusic(){changeScreen(SETTINGS);settingItem=0;tap(UP);assert(settingItem==muteSettingItem());tap(UP);assert(settingItem==musicSettingItem());render(now);}
+void openMusic(){changeScreen(SETTINGS);settingItem=0;
+#ifdef MINICONSOLE_TFT114
+ tap(UP);assert(settingItem==lightsSettingItem());tap(UP);assert(settingItem==wirelessSettingItem());
+#endif
+ tap(UP);assert(settingItem==muteSettingItem());tap(UP);assert(settingItem==musicSettingItem());render(now);}
 int main(){
  Preferences::flash.clear();reboot();assert(musicEnabled&&!soundMuted);
  menuItem=BLOCKS;startBlocks(0);loop();now=clockNow=500;loop();assert(sound.musicPlaying());

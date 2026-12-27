@@ -14,6 +14,7 @@ bench.add_argument("--crown-bench", action="store_true", help="enable the Pocket
 parser.add_argument("--door-debug", action="store_true", help="trace Doom Use input and door line traversal over USB")
 parser.add_argument("--display", choices=("oled", "tft"), default="oled", help="display hardware profile")
 parser.add_argument("--breakout-p3", action="store_true", help="use the P3 TFT carrier pin mapping and battery gauge")
+parser.add_argument("--p7-interfaces", action="store_true", help="validate the P7 microSD and IR interface pin map")
 parser.add_argument("--without-doom", action="store_true", help="omit Doom from the application")
 parser.add_argument("--edition", choices=("standard", "arcade", "complete"), default="standard",
                     help="TFT firmware: native + GB, native only, or native + GB + SNES (size checked)")
@@ -24,6 +25,8 @@ parser.add_argument("--asset-file", type=Path, default=local_asset if local_asse
 parser.add_argument("--fetch-assets", action="store_true", help="download and verify the upstream Doom shareware data")
 parser.add_argument("--build-dir", type=Path)
 args = parser.parse_args()
+if args.p7_interfaces and (args.display != "tft" or not args.breakout_p3):
+    parser.error("--p7-interfaces requires --display tft --breakout-p3")
 if args.breakout_p3 and args.display != "tft":
     parser.error("--breakout-p3 requires --display tft")
 if args.build_dir is None:
@@ -61,6 +64,7 @@ if args.assets and (not asset.is_file() or hashlib.sha256(asset.read_bytes()).he
 cflags = f'-fms-extensions -Wno-error -w "-fmacro-prefix-map={workspace}=."'
 if args.display == "tft": cflags += " -DMINICONSOLE_TFT114=1"
 if args.breakout_p3: cflags += " -DMINICONSOLE_BREAKOUT_P3=1"
+if args.p7_interfaces: cflags += " -DMINICONSOLE_P7_INTERFACES=1"
 if args.door_debug: cflags += " -DMINICONSOLE_DOOR_DIAGNOSTICS=1"
 if args.without_doom: cflags += " -DMINICONSOLE_NO_DOOM=1"
 # Keep the dedicated radio diagnostics within the application partition.
@@ -74,11 +78,16 @@ if args.crown_bench:
     cppflags += " -DMINICONSOLE_CROWN_BENCH=1"
 if args.name is not None:
     cppflags += " -DMINICONSOLE_NAME_BYTES=" + ",".join(str(code) for code in args.name.encode("ascii") + b"\0")
+size_flags = []
+if args.edition == "complete" and args.display == "tft":
+    # Keep the combined emulator edition within the existing app partition.
+    # Preserve -Os for the C emulator core while optimizing the C++ UI for size.
+    size_flags = ["--build-property", 'compiler.cpp.flags=-MMD -c "@{compiler.sdk.path}/flags/c_flags" -Oz {compiler.warning_flags} {compiler.common_werror_flags}']
 subprocess.run([cli, "compile", "--fqbn", fqbn, "--libraries", str(workspace / "libraries"), "--build-property", "compiler.c.extra_flags=" + cflags,
                 "--build-property", "compiler.cpp.extra_flags=" + cppflags,
                 "--build-property", "compiler.c.elf.extra_flags=-flto",
                 "--build-property", f"upload.maximum_size={factory_capacity}",
-                "--build-path", str(args.build_dir), str(sketch)], check=True, cwd=workspace)
+                *size_flags, "--build-path", str(args.build_dir), str(sketch)], check=True, cwd=workspace)
 binary = args.build_dir / "MiniConsole.ino.bin"
 image = binary.read_bytes()
 if len(image) > factory_capacity:
