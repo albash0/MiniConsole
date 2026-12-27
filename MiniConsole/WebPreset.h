@@ -5,6 +5,9 @@ static const char webPresetData[] __attribute__((used)) =
     "MCPRESETv1::DATA"
     "\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0";
 constexpr char WEB_GAMES_KEY[] = "webGames";
+#ifdef MINICONSOLE_RAIL_GAMES
+constexpr char WEB_ARCADE_KEY[] = "webArcade";
+#endif
 #ifdef MINICONSOLE_HOST_TEST
 uint8_t testWebPresetData[20]{};
 #endif
@@ -24,6 +27,9 @@ void loadWebPreset() {
   if (flags & 1) {
     uint16_t mask = p[4] | (uint16_t(p[5]) << 8);
     if (mask) saved &= prefs.putUShort(WEB_GAMES_KEY, mask) == sizeof(mask);
+#ifdef MINICONSOLE_RAIL_GAMES
+    if (mask && (flags & 128)) saved &= prefs.putUInt(WEB_ARCADE_KEY, id) == sizeof(id);
+#endif
   }
   if (flags & 2) {
     char name[ConsoleIdentity::NAME_SIZE];

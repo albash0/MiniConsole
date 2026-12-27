@@ -1,5 +1,13 @@
 # MiniConsole firmware releases
 
+## v5.2.0
+
+- Fuse Yard adds five-round arena matches with breakable crates, upgrade pickups, rolling charges, and freight crossings. Face two CPUs in solo play or host 2–5 consoles over ESP-NOW. The host can start a rematch from the results screen.
+- Redline Relay adds an 18-stage solo momentum platformer. Jump, slide, and grapple through three districts, with quick checkpoint retries, saved progression, and time medals.
+- On TFT, look under Arcade for both games. Fuse Yard also appears in the Multiplayer catalog. Both keep playtime statistics.
+- The installer includes the new games in Arcade and Standard for TFT. Select Complete for SNES. Earlier releases remain in the version menu.
+- Automated tests clear all 18 Redline stages and simulate 2–5 Fuse Yard wireless seats. Physical wireless and handheld playtesting are pending.
+
 ## v5.1.0
 
 - The TFT home lists Recently played, Favorites, and Arcade. All games is available from the System menu. Wireless and Lights are grouped under Settings.

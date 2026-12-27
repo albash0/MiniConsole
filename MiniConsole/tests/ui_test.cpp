@@ -43,6 +43,13 @@ int main(int argc, char **argv) {
 #ifdef MINICONSOLE_TFT114
     if(i==SWITCHBACK){assert(screen==RACE_SCREEN);dump("switchback");press(UP,1025);press(B,1050);assert(screen==HOME);continue;}
 #endif
+#ifdef MINICONSOLE_RAIL_GAMES
+    if(i==FUSE_YARD||i==REDLINE_RELAY){
+      assert(screen==(i==FUSE_YARD?FUSE_SCREEN:REDLINE_SCREEN));
+      dump(i==FUSE_YARD?"fuse_yard":"redline_relay");
+      press(B,1050);assert(screen==HOME);continue;
+    }
+#endif
     if(i==PARTNERS){assert(screen==PARTNERS_ROOM&&partnersChoosing);dump("partners_lobby");press(B,1050);assert(screen==HOME);continue;}
     if(i==SALVAGE){assert(screen==SALVAGE_SCREEN&&SalvageApp::choosing);dump("salvage_setup");press(B,1050);assert(screen==HOME);continue;}
     assert(screen == (i == BLOCKS ? BLOCKS_READY : NEW_READY));

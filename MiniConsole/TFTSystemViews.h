@@ -59,21 +59,21 @@ void stats(){
     center(59,value,ACCENT,&FreeSansBold18pt7b);
     center(76,"TOTAL PLAYTIME",MUTED,nullptr);
     int most=-1;
-    for(int i=0;i<GAME_COUNT;++i)if(gameVisible(i)&&d.seconds[TFTLibrary::slot(i)] &&
-       (most<0||d.seconds[TFTLibrary::slot(i)]>d.seconds[TFTLibrary::slot(most)]))most=i;
+    for(int i=0;i<GAME_COUNT;++i)if(gameVisible(i)&&P::playtime(TFTLibrary::slot(i)) &&
+       (most<0||P::playtime(TFTLibrary::slot(i))>P::playtime(TFTLibrary::slot(most))))most=i;
     center(93,"MOST PLAYED",MUTED,nullptr);
     center(113,most<0?"No sessions yet":GAME_NAMES[most],TEXT,&FreeSansBold9pt7b);
   }else if(P::page==1){
     uint8_t games[GAME_COUNT];
     int count=TFTLibrary::list(TFTLibrary::All,games);
     for(int i=1;i<count;i++){
-      int j=i;while(j && d.seconds[TFTLibrary::slot(games[j])]>d.seconds[TFTLibrary::slot(games[j-1])]){
+      int j=i;while(j && P::playtime(TFTLibrary::slot(games[j]))>P::playtime(TFTLibrary::slot(games[j-1]))){
         uint8_t tmp=games[j];games[j]=games[j-1];games[j-1]=tmp;--j;
       }
     }
     const int start=scrollStart(P::focus,count);
     for(int i=start;i<count&&i<start+5;i++){
-      int id=games[i];duration(value,d.seconds[TFTLibrary::slot(id)]);
+      int id=games[i];duration(value,P::playtime(TFTLibrary::slot(id)));
       const char *name=id==SWITCHBACK?"Switchback":id==MOTORWAYS?"Motorways":id==PARTNERS?"Partners":id==PINE_DIVIDE?"Trail":GAME_NAMES[id];
       compactRow(43+(i-start)*18,name,value,i==P::focus);
     }

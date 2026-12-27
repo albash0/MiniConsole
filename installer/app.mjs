@@ -1,6 +1,6 @@
-import { bundleFor, cleanPreset, encodePresets, readPresets, supportedGames, supportedThemes, themes } from "./presets.mjs?v=firmware-v5-1";
-import { personalizeImage } from "./image.mjs?v=firmware-v5-1";
-import { checkedFile, flashConsole } from "./flash.mjs?v=firmware-v5-1";
+import { bundleFor, cleanPreset, encodePresets, incompatibleGames, newArcadeGames, readPresets, supportedGames, supportedThemes, supportsNewArcade, themes } from "./presets.mjs?v=firmware-v5-2";
+import { personalizeImage } from "./image.mjs?v=firmware-v5-2";
+import { checkedFile, flashConsole } from "./flash.mjs?v=firmware-v5-2";
 
 const el = (id) => document.getElementById(id);
 const ui = {
@@ -45,7 +45,8 @@ function updateSummary() {
   ui.display.textContent = labelForDisplay(display);
   ui.build.textContent = count ? (bundle ? `${selectedVersion} · ${bundle.title}` : "—") : "Select a game";
   ui.size.textContent = bundle && count ? (bundle.app.bytes / 1024).toFixed(0) + " KiB" : "—";
-  ui.summary.textContent = count + " selected";
+  const conflict = incompatibleGames(selectedGames());
+  ui.summary.textContent = conflict ? "Choose SNES or the two new arcade games" : count + " selected";
   ui.flash.disabled = busy || !bundle || !count || !navigator.serial;
   ui.download.disabled = busy || !bundle || !count;
   ui.version.disabled = busy || !catalog;
@@ -63,6 +64,10 @@ function renderGames() {
     check.checked = selected.includes(id);
     check.addEventListener("change", () => {
       selected = check.checked ? [...selected, id] : selected.filter((key) => key !== id);
+      if (check.checked && incompatibleGames(selected)) {
+        selected = id === "snes" ? selected.filter(key => !newArcadeGames.includes(key)) : selected.filter(key => key !== "snes");
+        renderGames();
+      }
       updateSummary();
     });
     item.append(check, document.createTextNode(label));
@@ -94,6 +99,7 @@ function updateDisplay() {
     item.setAttribute("aria-pressed", String(item.dataset.display === display));
   });
   ui.theme.disabled = display === "oled";
+  el("select-all").textContent = display === "tft" && supportsNewArcade(selectedVersion) ? "Select arcade library" : "Select all";
   const allowedThemes = supportedThemes(selectedVersion);
   for (const option of ui.theme.options) {
     option.hidden = option.disabled = option.value !== "keep" && !allowedThemes.includes(option.value);
@@ -177,6 +183,7 @@ ui.version.addEventListener("change", () => {
 });
 el("select-all").addEventListener("click", () => {
   selected = supportedGames(display, selectedVersion).map(({id}) => id);
+  if (incompatibleGames(selected)) selected = selected.filter(id => id !== "snes");
   renderGames(); updateSummary();
 });
 el("save").addEventListener("click", showSave);
@@ -256,7 +263,7 @@ const response = await fetch("presets.json", {cache:"no-cache"}).catch(() => nul
 try { if (response?.ok) defaults = readPresets(await response.json()); }
 catch { diags.push("The preset catalog could not be read."); }
 if (!defaults.length) {
-  defaults = [cleanPreset({title:"Full library", games:supportedGames("tft").map(({id}) => id)})];
+  defaults = [cleanPreset({title:"Arcade library", games:supportedGames("tft").map(({id}) => id).filter(id => id !== "snes")})];
 }
 apply(defaults[0], "built-in:" + defaults[0].title.toLowerCase());
 try {

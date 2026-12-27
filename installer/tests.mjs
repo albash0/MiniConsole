@@ -51,7 +51,7 @@ for (const [key, bundle] of Object.entries(catalog.bundles)) {
     const record = new DataView(image.buffer, at, 20);
     assert.equal(record.getUint32(0, true), 0x12345678);
     assert.equal(record.getUint16(4, true), (bundle.display === "tft" ? (1 << 5) | (1 << 15) : 0) | (1 << 10) | (1 << 11));
-    assert.equal(record.getUint8(6), bundle.display === "tft" ? 111 : 107);
+    assert.equal(record.getUint8(6), bundle.display === "tft" ? 239 : 107);
     assert.equal(new TextDecoder().decode(image.subarray(at + 8, at + 13)), name);
     assert.deepEqual(await sha256(image.subarray(0, -32)), image.subarray(-32));
     assert.notDeepEqual(original, image);
@@ -75,7 +75,7 @@ test("updates use compatible layout and leave other partitions alone", async () 
 });
 
 test("v4.7 game IDs, retired-preset migration and wireless entries", () => {
-  assert.equal(catalog.firmwareVersion,"v5.1.0");
+  assert.equal(catalog.firmwareVersion,"v5.2.0");
   assert.equal(Object.keys(catalog.bundles).length,4);
   assert.deepEqual(cleanPreset({title:"Old",games:["doom","crown"]}).games,["snes","partners"]);
   assert.throws(() => cleanPreset({title:"OLED",display:"oled",games:["snes","game-boy"]}));
@@ -106,7 +106,7 @@ test("Switchback Sprint is selectable on TFT only", async () => {
 
 
 test("archived versions prepare the selected TFT or OLED image for update and first install", async () => {
-  assert.deepEqual(Object.keys(catalog.archives), ["v5.0.0", "v4.9.4", "v4.9.3", "v4.8.8", "v4.8.2", "v4.8", "v4.7.2", "v4.7.1", "v4.7"]);
+  assert.deepEqual(Object.keys(catalog.archives), ["v5.1.0", "v5.0.0", "v4.9.4", "v4.9.3", "v4.8.8", "v4.8.2", "v4.8", "v4.7.2", "v4.7.1", "v4.7"]);
   const load = (ref) => readFile(new URL(ref.path, dist)).then((bytes) => new Uint8Array(bytes));
   for (const [version, builds] of Object.entries(catalog.archives)) {
     assert.deepEqual(Object.keys(builds), version.startsWith("v5.")
@@ -138,4 +138,20 @@ test("archived versions prepare the selected TFT or OLED image for update and fi
   assert.ok(!supportedGames("tft","v4.8").some(({id}) => id === "switchback-sprint"));
   assert.ok(!supportedThemes("v4.7").includes("Evergreen"));
   assert.ok(supportedThemes("v4.7.1").includes("Evergreen"));
+});
+
+test("new TFT games are selectable without SNES or changes to older installers", async () => {
+  const games = ["fuse-yard", "redline-relay"];
+  assert.equal(bundleFor("tft", games, catalog.bundles), "tft-arcade");
+  assert.equal(bundleFor("tft", [...games, "game-boy"], catalog.bundles), "tft-standard");
+  assert.equal(bundleFor("tft", [...games, "snes"], catalog.bundles), undefined);
+  for (const id of games) {
+    assert.ok(!supportedGames("tft", "v5.1.0").some(game => game.id === id));
+    assert.ok(!supportedGames("oled").some(game => game.id === id));
+  }
+  const original = new Uint8Array(await readFile(new URL(catalog.bundles["tft-arcade"].app.path, dist)));
+  const image = await personalizeImage(original, {...bootChoice("tft"), games}, 42);
+  const at = Buffer.from(image).indexOf(PRESET_MARKER) + PRESET_MARKER.length;
+  assert.equal(new DataView(image.buffer, at).getUint16(4,true), (1<<15) | (1<<14) | (1<<13));
+  assert.equal(image[at+6]&128,128);
 });

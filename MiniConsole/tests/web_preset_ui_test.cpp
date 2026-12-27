@@ -25,7 +25,12 @@ int main() {
   assert(menuTheme.preset == 6);
 #endif
 #ifdef MINICONSOLE_TFT114
+#ifdef MINICONSOLE_RAIL_GAMES
+  constexpr uint8_t presetPages=7;
+  assert(gameVisible(FUSE_YARD)&&gameVisible(REDLINE_RELAY));
+#else
   constexpr uint8_t presetPages=5;
+#endif
   assert(gameVisible(SWITCHBACK));
 #else
   constexpr uint8_t presetPages=4;
@@ -46,7 +51,15 @@ int main() {
 #ifdef MINICONSOLE_TFT114
   press(RIGHT, 325); assert(menuItem == SWITCHBACK);
 #endif
+#ifdef MINICONSOLE_RAIL_GAMES
+  press(RIGHT, 330); assert(menuItem == FUSE_YARD);
+  press(RIGHT, 335); assert(menuItem == REDLINE_RELAY);
+#endif
   press(RIGHT, 350); assert(menuItem == BLOCKS);
+#ifdef MINICONSOLE_RAIL_GAMES
+  press(LEFT, 360); assert(menuItem == REDLINE_RELAY);
+  press(LEFT, 370); assert(menuItem == FUSE_YARD);
+#endif
 #ifdef MINICONSOLE_TFT114
   press(LEFT, 380); assert(menuItem == SWITCHBACK);
 #endif
@@ -57,6 +70,10 @@ int main() {
   press(RIGHT, 600); assert(controlsPage == PINE_DIVIDE);
 #ifdef MINICONSOLE_TFT114
   press(RIGHT, 625); assert(controlsPage == SWITCHBACK);
+#endif
+#ifdef MINICONSOLE_RAIL_GAMES
+  press(RIGHT, 630); assert(controlsPage == FUSE_YARD);
+  press(RIGHT, 640); assert(controlsPage == REDLINE_RELAY);
 #endif
   press(RIGHT, 650); assert(controlsPage == GAME_COUNT);
   press(RIGHT, 700); assert(controlsPage == BLOCKS);

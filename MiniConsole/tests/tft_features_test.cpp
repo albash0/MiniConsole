@@ -57,7 +57,7 @@ static void libraryAndPower() {
   visibleGames &= ~(1u << BLOCKS);
   assert(TFTLibrary::list(TFTLibrary::Recent, entries) == 1);
   visibleGames = enabled;
-  assert(TFTLibrary::list(TFTLibrary::Multiplayer, entries) == 4);
+  assert(TFTLibrary::list(TFTLibrary::Multiplayer, entries) == 5 && entries[4] == FUSE_YARD);
 
   changeScreen(SETTINGS);
   settingItem = brightnessSettingItem();

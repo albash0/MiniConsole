@@ -1,4 +1,4 @@
-import { cleanPreset, supportedGames, supportedThemes, supportsSwitchback, themes } from "./presets.mjs?v=firmware-v5-1";
+import { cleanPreset, supportedGames, supportedThemes, supportsNewArcade, supportsSwitchback, themes } from "./presets.mjs?v=firmware-v5-2";
 
 export const PRESET_MARKER = new TextEncoder().encode("MCPRESETv1::DATA");
 export const bytesToHex = (bytes) => Array.from(bytes, (v) => v.toString(16).padStart(2, "0")).join("");
@@ -33,7 +33,8 @@ export async function personalizeImage(original, request, id = crypto.getRandomV
   const selectedGames = allowed.reduce((bits, game) => bits | (options.games.includes(game.id) ? 1 << game.bit : 0), 0);
   if (!selectedGames) throw new Error("Select at least one game for this display.");
   // Distinguish an explicit Switchback choice from older stored game selections.
-  const mask = options.display === "tft" && supportsSwitchback(firmwareVersion) ? selectedGames | (1 << 15) : selectedGames;
+  let mask = selectedGames;
+  if (options.display === "tft" && supportsSwitchback(firmwareVersion)) mask |= 1 << 15;
 
   const data = original.slice();
   const { segments, digestAt } = imageSegments(data);
@@ -49,6 +50,7 @@ export async function personalizeImage(original, request, id = crypto.getRandomV
     throw new Error("Firmware preset slot is missing or already customized.");
   }
   let flags = 1;
+  if (options.display === "tft" && supportsNewArcade(firmwareVersion)) flags |= 128;
   if (options.name) flags |= 2;
   const setTheme = options.display === "tft" && supportedThemes(firmwareVersion).includes(options.theme);
   if (setTheme) flags |= 4;

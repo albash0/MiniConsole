@@ -1,9 +1,16 @@
 #pragma once
 // Stable library IDs keep play history intact when changing firmware editions.
 namespace PlayStats {
-constexpr uint8_t Slots=14, FriendCount=5;
+constexpr uint8_t BaseSlots=14, FriendCount=5;
+#ifdef MINICONSOLE_RAIL_GAMES
+constexpr uint8_t Slots=BaseSlots+1;
+uint32_t relaySeconds=0;
+bool relayDirty=false;
+#else
+constexpr uint8_t Slots=BaseSlots;
+#endif
 struct Record {
-  uint32_t seconds[Slots]{}, wins=0, losses=0, draws=0, clears=0;
+  uint32_t seconds[BaseSlots]{}, wins=0, losses=0, draws=0, clears=0;
   uint32_t rivals[Together::Records]{};
   char leaders[Together::Records][ConsoleIdentity::NAME_SIZE]{};
   uint16_t badges=0;
@@ -11,6 +18,12 @@ struct Record {
 };
 Record data;
 constexpr char KeyName[]="playStats1";
+uint32_t &playtime(uint8_t slot) {
+#ifdef MINICONSOLE_RAIL_GAMES
+  if(slot==BaseSlots)return relaySeconds;
+#endif
+  return data.seconds[slot];
+}
 constexpr const char *Goals[]={"Play for an hour","Try 5 games","Win a match","Play with 5","Clear a co-op room","Finish a lap","Reach week 10","Finish the trail"};
 constexpr uint8_t GoalCount=sizeof(Goals)/sizeof(*Goals);
 uint32_t tick=0,lastWrite=0;
@@ -21,13 +34,29 @@ void load(uint32_t now){
   data={};last=Slots;dirty=failed=scored=false;tick=lastWrite=now;
   memset(fraction,0,sizeof(fraction));
   if(storageReady && prefs.getBytesLength(KeyName)==sizeof(data))prefs.getBytes(KeyName,&data,sizeof(data));
+#ifdef MINICONSOLE_RAIL_GAMES
+  relaySeconds=storageReady?prefs.getUInt("relaySeconds",0):0;
+  relayDirty=false;
+#endif
   for(auto &peer:data.leaders)peer[sizeof(peer)-1]=0;
   for(auto &peer:data.peers)peer[sizeof(peer)-1]=0;
 }
 void flush(uint32_t now){
+#ifdef MINICONSOLE_RAIL_GAMES
+  bool relayFailed=false;
+  if(relayDirty){
+    relayFailed=!storageReady||prefs.putUInt("relaySeconds",relaySeconds)!=sizeof(relaySeconds);
+    relayDirty=relayFailed;
+  }
+  if(!dirty){failed=relayFailed;lastWrite=now;return;}
+#else
   if(!dirty)return;
+#endif
   failed=!storageReady || prefs.putBytes(KeyName,&data,sizeof(data))!=sizeof(data);
   dirty=failed;lastWrite=now;
+#ifdef MINICONSOLE_RAIL_GAMES
+  failed|=relayFailed;
+#endif
 }
 void unlock(int bit) {
   if(!(data.badges&(1<<bit))){data.badges|=1<<bit;dirty=true;}
@@ -35,6 +64,9 @@ void unlock(int bit) {
 uint32_t total(){
   uint32_t t=0;
   for(auto n:data.seconds)t+=n;
+#ifdef MINICONSOLE_RAIL_GAMES
+  t+=relaySeconds;
+#endif
   return t;
 }
 void met(const char *name){
@@ -66,6 +98,12 @@ bool playing(uint32_t now){
     partners.link.phase==ConsoleRoom::Playing && !partners.stalled(now) && partners.game.stage==PocketPartners::PLAY;
   if(screen==SALVAGE_SCREEN)return !SalvageApp::choosing && SalvageApp::game.phase!=SalvageDive::Phase::Results &&
     (!SalvageApp::wireless || (SalvageApp::network.link.phase==ConsoleRoom::Playing && !SalvageApp::network.link.stalled(now)));
+#ifdef MINICONSOLE_RAIL_GAMES
+  if(screen==REDLINE_SCREEN)return RedlineApp::page==RedlineApp::Running;
+  if(screen==FUSE_SCREEN)return !FuseYardApp::yard.finished&&!FuseYardApp::yard.intermission&&
+      (FuseYardApp::page==FuseYardApp::Solo||(FuseYardApp::page==FuseYardApp::Wireless&&
+       FuseYardApp::room.phase==ConsoleRoom::Playing&&!FuseYardApp::room.stalled(now)));
+#endif
   if(soloRace())return !SwitchbackApp::paused && !(SwitchbackApp::page==SwitchbackApp::TimeTrial?
       SwitchbackApp::trial.finished:SwitchbackApp::endless.car.finished);
   auto &m=SwitchbackApp::match;
@@ -87,6 +125,11 @@ void results(){
     auto &r=SalvageApp::network.link;
     finished=r.phase==ConsoleRoom::Finished;winners=SalvageApp::game.winners();
     for(int i=0;i<r.local && i<5;++i)if(r.seats[i].token)++local;
+#ifdef MINICONSOLE_RAIL_GAMES
+  }else if(screen==FUSE_SCREEN&&FuseYardApp::page==FuseYardApp::Wireless){
+    finished=FuseYardApp::room.phase==ConsoleRoom::Finished;
+    local=FuseYardApp::room.local;winners=FuseYardApp::yard.winners();
+#endif
   }else if(screen==PARTNERS_ROOM && !partnersChoosing && partners.started){
     coop=true;
     finished=partners.game.stage==PocketPartners::CLEARED || partners.game.stage==PocketPartners::COMPLETE;
@@ -117,8 +160,12 @@ void service(uint32_t now){
     uint64_t ms=uint64_t(elapsed)+fraction[last];
     fraction[last]=ms%1000;
     if(ms>=1000){
-      data.seconds[last]+=ms/1000;dirty=true;
-      unsigned count=0;for(auto n:data.seconds)count+=n!=0;
+      playtime(last)+=ms/1000;
+#ifdef MINICONSOLE_RAIL_GAMES
+      if(last==BaseSlots)relayDirty=true;else
+#endif
+      dirty=true;
+      unsigned count=0;for(int i=0;i<Slots;++i)count+=playtime(i)!=0;
       if(count>=5)unlock(1);
       if(total()>=3600)unlock(0);
     }
@@ -127,6 +174,9 @@ void service(uint32_t now){
     if(active==TFTLibrary::slot(PARTNERS))roster(partners.link);
     else if(menuItem==SALVAGE && SalvageApp::wireless)roster(SalvageApp::network.link);
     else if(menuItem==SWITCHBACK && SwitchbackApp::page==SwitchbackApp::Wireless)roster(SwitchbackApp::match.room);
+#ifdef MINICONSOLE_RAIL_GAMES
+    else if(menuItem==FUSE_YARD&&FuseYardApp::page==FuseYardApp::Wireless)roster(FuseYardApp::room);
+#endif
     else if(battleMode && TogetherApp::activeSeed)roster(TogetherApp::group.room);
   }
   if(soloRace() && SwitchbackApp::page==SwitchbackApp::TimeTrial && SwitchbackApp::trial.finished)unlock(5);

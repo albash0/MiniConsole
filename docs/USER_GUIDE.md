@@ -408,3 +408,11 @@ refresh limited by full-frame I²C transfer. On this connected console, telemetr
 measured 37 FPS and 25.1 ms per transfer. Serial telemetry measures actual
 refresh and transfer times. This uses the
 SSD1306's specified I²C timing rather than overclocking the bus.
+
+## Fuse Yard
+
+Open **Arcade → Fuse Yard**. Choose **Solo vs CPU**, **Host a yard**, or **Join a yard**. For wireless, guests press A to ready and the host presses A to start. Use the D-pad to run and A to drop a charge. Break crates to find upgrades. When you have a rail token, press B while standing on the center track to roll a charge. Hold Left while pressing B to roll it left. Watch for the flashing freight warning and get clear of the tracks. The last survivor scores one point. The highest score after five rounds wins. The host presses A on the results screen to rematch. Hold B during a match to leave.
+
+## Redline Relay
+
+Open **Arcade → Redline Relay**. Left and Right select a stage. Up and Down move between unlocked districts. Press A to start. Use Left and Right to run, A to jump, Down to slide, and B to grapple toward a ring within reach. Hold A for a higher jump. Stay ahead of the surge and look for checkpoint flags every six sections. Up pauses the run. In pause or on the results screen, Left restarts the stage and B returns to the map. Finishing saves the stage time and unlocks the next stage. Retries add two seconds to the time.

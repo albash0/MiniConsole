@@ -42,7 +42,8 @@ bool failed=false;
 void open(){
   count=selected=0;failed=false;
   for(uint8_t id=0;id<GAME_COUNT;++id){
-    if(gameVisible(id)&&archiveKey(checkpointId(id))&&loadGameSave(checkpointId(id)))ids[count++]=id;
+    if(gameVisible(id)&&canResumeFrom(id==SNAKE?PLAYING:id==BLOCKS?BLOCKS_PLAYING:NEW_PLAYING,id)&&
+       loadGameSave(checkpointId(id)))ids[count++]=id;
   }
   loadCheckpoint();
   changeScreen(SAVE_BROWSER);

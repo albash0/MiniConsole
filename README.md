@@ -1,11 +1,15 @@
 # MiniConsole
 
-**Latest firmware · [v5.1.0](CHANGELOG.md#v510)**
+**Latest firmware · [v5.2.0](CHANGELOG.md#v520)**
 
 On the original TFT, open **System → Play Together** to host a group or join friends.
 You can switch games between rounds, compare scores in Statistics, keep separate
 saved runs and adjust brightness from pause. The installer selects Arcade,
 Standard or Complete based on your emulator choices.
+
+**Fuse Yard** is a five-round arena game with blast chains and freight crossings. Play solo against two CPUs or host 2–5 TFT consoles from the game menu. **Redline Relay** is a solo momentum platformer with 18 stages across three districts, checkpoint retries, and saved time medals. Both are in Arcade and Standard. Choose the Complete edition for SNES.
+
+[Game controls](docs/USER_GUIDE.md) · [GitHub releases](https://github.com/albash0/MiniConsole/releases)
 
 Set the inactivity timer in **System → Settings → Auto sleep**.
 Press A to wake the console. [Open the USB web installer](https://albash0.github.io/MiniConsole/).

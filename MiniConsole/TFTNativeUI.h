@@ -39,7 +39,11 @@ uint16_t gameColor(int id) {
 #ifdef MINICONSOLE_GAME_BOY
     0xA714,
 #endif
-    0x4E7F,0xD64B,0x5F5D,0x6B7F,0xFD45,0xFAAC};
+    0x4E7F,0xD64B,0x5F5D,
+#ifdef MINICONSOLE_RAIL_GAMES
+    0xFD45,0xFAE6,
+#endif
+    0x6B7F,0xFD45,0xFAAC};
   return colors[id];
 }
 void icon(int id,int x,int y) {
@@ -102,6 +106,19 @@ void icon(int id,int x,int y) {
     c().fillRoundRect(x+15,y+9,14,25,4,color);
     c().fillRoundRect(x+17,y+15,10,6,2,BG);
     c().drawFastHLine(x+17,y+28,10,0xF988);
+#ifdef MINICONSOLE_RAIL_GAMES
+  } else if(id==FUSE_YARD) {
+    c().fillRoundRect(x+2,y+12,23,22,4,color);
+    c().drawLine(x+4,y+31,x+22,y+14,BG);
+    c().fillCircle(x+33,y+22,10,TEXT);
+    c().drawLine(x+32,y+12,x+38,y+4,color);
+    c().fillCircle(x+38,y+4,3,AMBER);
+  } else if(id==REDLINE_RELAY) {
+    c().fillTriangle(x+3,y+34,x+31,y+34,x+42,y+13,color);
+    c().drawLine(x+9,y+30,x+38,y+3,TEXT);
+    c().fillCircle(x+33,y+11,5,AMBER);
+    c().drawFastHLine(x+1,y+24,16,BORDER);
+#endif
   } else if(id==GAME_COUNT+REACTION) {
     c().fillTriangle(x+27,y,x+10,y+23,x+24,y+23,color);c().fillTriangle(x+17,y+39,x+35,y+16,x+22,y+16,color);
     c().drawCircle(x+6,y+34,7,TEXT);c().drawCircle(x+39,y+34,7,TEXT);small(x+4,y+31,"A",TEXT);small(x+37,y+31,"B",TEXT);
@@ -370,6 +387,10 @@ void controls() {
 #endif
   else if (controlsPage == PINE_DIVIDE){lines[0]="Reach Alder Basin before snow";lines[1]="D-pad selects routes and actions";lines[2]="A: choose    B: pause and save";lines[3]="Hunt, trade and treat travelers";}
   else if (controlsPage == SWITCHBACK){lines[0]="L/R: steer    A: accelerate";lines[1]="Hold B and steer to drift";lines[2]="Up: boost   Down: pause";lines[3]="Solo pause: Up to restart";}
+#ifdef MINICONSOLE_RAIL_GAMES
+  else if (controlsPage==FUSE_YARD){lines[0]="D-pad: move   A: charge";lines[1]="Collect rail tokens for B";lines[2]="Freight crosses the middle";lines[3]="Hold B to leave the yard";}
+  else if (controlsPage==REDLINE_RELAY){lines[0]="L/R: run   A: jump";lines[1]="Down: slide  B: grapple";lines[2]="Stay ahead of the surge";lines[3]="Up: pause";}
+#endif
   else if (controlsPage == SALVAGE) {lines[0]="A: hit    B: stay";lines[1]="A duplicate loses the pot";lines[2]="First to 200; seven for a bonus";lines[3]="Hold B to leave a hand";}
   else if(controlsPage==SOKOBAN){lines[0]="D-pad: walk / push boxes";lines[1]="Put each box on a target";lines[2]="A: undo   B: pause / save";lines[3]="Paused Left: restart level";}
   else {lines[0]="Left/Right: move";lines[1]=controlsPage==BREAKOUT?"A: serve the ball":"Hold A: fire";lines[2]="B: pause and save";lines[3]="Paused: A resume, B home";}
@@ -473,6 +494,12 @@ void party(uint32_t now) {
       snprintf(line,sizeof(line),"Passes: %u",passBomb.passes);center(113,line);footer("A: PASS       LEFT: BACK");}
   }
 }
+} // namespace TFTUI
+#ifdef MINICONSOLE_RAIL_GAMES
+#include "FuseYardUI.h"
+#include "RedlineRelayUI.h"
+#endif
+namespace TFTUI {
 bool render(uint32_t now) {
   if(screen==PLAYING||screen==BLOCKS_PLAYING||screen==NEW_PLAYING||screen==DOOM_RUNNING)return false;
   usePalette(menuTheme);
@@ -487,6 +514,10 @@ bool render(uint32_t now) {
       drawConsoleName(c(), BG, TEXT, ACCENT);
       break;
     case NEW_READY:case BLOCKS_READY:ready();break;case DRINK_COUNTER:counter(now);break;case PARTY_PLAYING:party(now);break;
+#ifdef MINICONSOLE_RAIL_GAMES
+    case FUSE_SCREEN:FuseYardUI::draw(now);break;
+    case REDLINE_SCREEN:RedlineUI::draw(now);break;
+#endif
     default:pauseOrOver();break;}
   return true;
 }

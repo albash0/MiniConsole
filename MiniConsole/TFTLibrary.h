@@ -21,6 +21,10 @@ uint8_t slot(uint8_t game) {
     case SALVAGE: return 10;
     case PINE_DIVIDE: return 11;
     case SWITCHBACK: return 12;
+#ifdef MINICONSOLE_RAIL_GAMES
+    case FUSE_YARD: return 9;
+    case REDLINE_RELAY: return 14;
+#endif
 #ifdef MINICONSOLE_SNES
     case SNES: return 13;
 #endif
@@ -49,7 +53,11 @@ bool matches(uint8_t game, Shelf filter) {
     case All: return true;
     case Favorites: return favorite(game);
     case Arcade: return game != PARTNERS && !isEmulator(game);
-    case Multiplayer: return game == BLOCKS || game == PARTNERS || game == SALVAGE || game == SWITCHBACK;
+    case Multiplayer:
+#ifdef MINICONSOLE_RAIL_GAMES
+      if(game==FUSE_YARD)return true;
+#endif
+      return game == BLOCKS || game == PARTNERS || game == SALVAGE || game == SWITCHBACK;
     case Emulators: return isEmulator(game);
     default: return false;
   }

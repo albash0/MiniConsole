@@ -64,7 +64,7 @@ constexpr int OLED_SDA = 9, OLED_SCL = 8;
 #else
 #define GAME_LOG(...) Serial.printf(__VA_ARGS__)
 #endif
-constexpr char FIRMWARE_VERSION[] = "v5.1.0";
+constexpr char FIRMWARE_VERSION[] = "v5.2.0";
 enum SystemItem : uint8_t {
   SYSTEM_SETTINGS,
 #ifdef MINICONSOLE_TFT114
@@ -108,6 +108,9 @@ PineDivide::Journey pine;
 uint8_t pineChoice = 0;
 bool pineUnavailable = false;
 uint32_t pineHuntAt = 0;
+#if defined(MINICONSOLE_TFT114) && !defined(MINICONSOLE_SNES)
+#define MINICONSOLE_RAIL_GAMES
+#endif
 enum GameId : uint8_t { SNAKE, BLOCKS, BREAKOUT, INVADERS, SOKOBAN, DOOM, MOTORWAYS, PARTNERS,
 #ifdef MINICONSOLE_GAME_BOY
   GAME_BOY,
@@ -115,6 +118,9 @@ enum GameId : uint8_t { SNAKE, BLOCKS, BREAKOUT, INVADERS, SOKOBAN, DOOM, MOTORW
   SALVAGE, PINE_DIVIDE,
 #ifdef MINICONSOLE_TFT114
   SWITCHBACK,
+#endif
+#ifdef MINICONSOLE_RAIL_GAMES
+  FUSE_YARD, REDLINE_RELAY,
 #endif
   GAME_COUNT
 #ifdef MINICONSOLE_SNES
@@ -135,6 +141,9 @@ constexpr const char *GAME_NAMES[] = {"SNAKE", "TETRIS", "BREAKOUT", "INVADERS",
 #ifdef MINICONSOLE_TFT114
   , "SWITCHBACK SPRINT"
 #endif
+#ifdef MINICONSOLE_RAIL_GAMES
+  , "FUSE YARD", "REDLINE RELAY"
+#endif
 };
 constexpr const char *GAME_GENRES[] = {"ARCADE", "PUZZLE", "ARCADE", "SHOOTER", "PUZZLE",
 #ifdef MINICONSOLE_SNES
@@ -149,6 +158,9 @@ constexpr const char *GAME_GENRES[] = {"ARCADE", "PUZZLE", "ARCADE", "SHOOTER", 
   , "PUSH YOUR LUCK", "TRAIL SURVIVAL"
 #ifdef MINICONSOLE_TFT114
   , "RACING"
+#endif
+#ifdef MINICONSOLE_RAIL_GAMES
+  , "ARENA SURVIVAL", "MOMENTUM PLATFORMER"
 #endif
 };
 enum Screen : uint8_t {
@@ -166,6 +178,9 @@ enum Screen : uint8_t {
 #ifdef MINICONSOLE_TFT114
   , RACE_SCREEN, LIBRARY_CATALOG, GROUP_SCREEN, SAVE_BROWSER, STATISTICS
 #endif
+#ifdef MINICONSOLE_RAIL_GAMES
+  , FUSE_SCREEN, REDLINE_SCREEN
+#endif
   , WIRELESS_LINK
 };
 Screen screen = HOME;
@@ -174,9 +189,15 @@ constexpr uint16_t SALVAGE_MASK = 1 << 10, PINE_MASK = 1 << 11;
 #ifdef MINICONSOLE_TFT114
 constexpr uint16_t RACE_MASK = 1 << 12, RACE_SELECTION_PRESENT = 1 << 15;
 #endif
+#ifdef MINICONSOLE_RAIL_GAMES
+constexpr uint16_t FUSE_MASK=1<<13, REDLINE_MASK=1<<14;
+#endif
 constexpr uint16_t availableGames = (((1 << SALVAGE) - 1) | SALVAGE_MASK | PINE_MASK
 #ifdef MINICONSOLE_TFT114
     | RACE_MASK
+#endif
+#ifdef MINICONSOLE_RAIL_GAMES
+    | FUSE_MASK | REDLINE_MASK
 #endif
     )
 #if defined(MINICONSOLE_NO_DOOM) && !defined(MINICONSOLE_SNES)
@@ -189,6 +210,10 @@ bool gameVisible(uint8_t id) {
   if (id >= GAME_COUNT) return false;
 #ifdef MINICONSOLE_TFT114
   if (id == SWITCHBACK) return visibleGames & RACE_MASK;
+#endif
+#ifdef MINICONSOLE_RAIL_GAMES
+  if(id==FUSE_YARD)return visibleGames&FUSE_MASK;
+  if(id==REDLINE_RELAY)return visibleGames&REDLINE_MASK;
 #endif
   return visibleGames & (id == SALVAGE ? SALVAGE_MASK : id == PINE_DIVIDE ? PINE_MASK : 1 << id);
 }
@@ -1002,8 +1027,16 @@ void saveArcadeBest() {
 #include "SwitchbackSprint.h"
 #include "SwitchbackController.h"
 #endif
+#ifdef MINICONSOLE_RAIL_GAMES
+#include "FuseYardApp.h"
+#include "RedlineRelayApp.h"
+#endif
 
 void startSelectedGame(uint32_t now) {
+#ifdef MINICONSOLE_RAIL_GAMES
+  if(menuItem==FUSE_YARD){FuseYardApp::open(now);return;}
+  if(menuItem==REDLINE_RELAY){RedlineApp::open(now);return;}
+#endif
 #ifdef MINICONSOLE_TFT114
   if (menuItem == SWITCHBACK) { SwitchbackApp::open(now); return; }
 #endif
@@ -1228,6 +1261,10 @@ void handleMotorwaysInput(uint32_t now) {
 #endif
 
 void handleInput(uint32_t now) {
+#ifdef MINICONSOLE_RAIL_GAMES
+  if(screen==FUSE_SCREEN){FuseYardApp::handle(now);return;}
+  if(screen==REDLINE_SCREEN){RedlineApp::handle(now);return;}
+#endif
 #ifdef MINICONSOLE_TFT114
   if (QuickPanel::handle(now)) return;
   if (screen==GROUP_SCREEN){TogetherApp::handle(now);return;}
@@ -1336,6 +1373,10 @@ void handleInput(uint32_t now) {
       else if(menuItem==SALVAGE)SalvageApp::open();
 #ifdef MINICONSOLE_TFT114
       else if(menuItem==SWITCHBACK)SwitchbackApp::open(now);
+#endif
+#ifdef MINICONSOLE_RAIL_GAMES
+      else if(menuItem==FUSE_YARD)FuseYardApp::open(now);
+      else if(menuItem==REDLINE_RELAY)RedlineApp::open(now);
 #endif
 #ifdef MINICONSOLE_GAME_BOY
       else if (menuItem == GAME_BOY) {
@@ -1782,6 +1823,9 @@ void drawCartridgeIcon(uint8_t id, int x, int y, uint32_t now) {
     0x4E7F, 0xD64B,
 #ifdef MINICONSOLE_TFT114
     0x5F5D,
+#endif
+#ifdef MINICONSOLE_RAIL_GAMES
+    0xFD45,0xFAE6,
 #endif
   };
   static_assert(sizeof(colors) / sizeof(colors[0]) == GAME_COUNT, "One color per cartridge");
@@ -2528,6 +2572,10 @@ void setup() {
   visibleGames |= SALVAGE_MASK | PINE_MASK; // Existing installer presets predate these cartridges.
 #ifdef MINICONSOLE_TFT114
   if (!(savedGames & RACE_SELECTION_PRESENT)) visibleGames |= RACE_MASK; // Keep it visible with older installer presets.
+#endif
+#ifdef MINICONSOLE_RAIL_GAMES
+  const uint32_t arcadePreset = storageReady ? prefs.getUInt(WEB_ARCADE_KEY, 0) : 0;
+  if (!arcadePreset || arcadePreset != prefs.getUInt("webPreset", 0)) visibleGames |= FUSE_MASK | REDLINE_MASK;
 #endif
   if (!gameVisible(menuItem)) menuItem = nextVisibleGame(GAME_COUNT - 1, 1);
   loadConsoleName();

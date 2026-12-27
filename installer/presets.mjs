@@ -4,11 +4,14 @@ export const games = [
   ["motorways", "Micro Motorways", 6], ["partners", "Pocket Partners (2–4 consoles)", 7],
   ["game-boy", "Game Boy / Color", 8], ["flip-7", "Flip 7", 10], ["oregon-trail", "Oregon Trail", 11],
   ["switchback-sprint", "Switchback Sprint (2–5 consoles)", 12],
+  ["fuse-yard", "Fuse Yard (solo or 2–5 consoles)", 13], ["redline-relay", "Redline Relay", 14],
 ].map(([id, label, bit]) => ({ id, label, bit }));
 
 export const themes = ["Cyan", "Amber", "Violet", "Mint", "Mono", "Light",
   "Rose", "Lavender", "Sage", "Sky", "Peach", "Evergreen"];
-const tftOnly = new Set(["game-boy", "snes", "switchback-sprint"]);
+export const newArcadeGames = ["fuse-yard", "redline-relay"];
+export const incompatibleGames = selected => selected.includes("snes") && newArcadeGames.some(id => selected.includes(id));
+const tftOnly = new Set(["game-boy", "snes", "switchback-sprint", ...newArcadeGames]);
 function versionAtLeast(version, minimum) {
   if (!version) return true;
   const actual = version.slice(1).split(".").map(Number);
@@ -20,13 +23,16 @@ function versionAtLeast(version, minimum) {
 }
 
 export const supportsSwitchback = (version) => versionAtLeast(version, [4, 8, 2]);
+export const supportsNewArcade = (version) => versionAtLeast(version, [5, 2, 0]);
 export const supportedThemes = (version) => versionAtLeast(version, [4, 7, 1])
   ? themes : themes.filter((theme) => theme !== "Evergreen");
 export const supportedGames = (display, version) => games.filter(({id}) =>
   (display === "tft" || !tftOnly.has(id)) &&
-  (id !== "switchback-sprint" || supportsSwitchback(version)));
+  (id !== "switchback-sprint" || supportsSwitchback(version)) &&
+  (!newArcadeGames.includes(id) || supportsNewArcade(version)));
 
 export function bundleFor(display, selected, builds) {
+  if (display === "tft" && incompatibleGames(selected)) return undefined;
   if (display === "tft" && !selected.includes("snes") && !selected.includes("doom")) {
     const variant = selected.includes("game-boy") ? "tft-standard" : "tft-arcade";
     if (builds?.[variant]) return variant;
