@@ -12,7 +12,11 @@ static void gpioTap(Key key){
 }
 int main(){
  using SalvageDive::Phase;using namespace SalvageApp;auto &match=SalvageApp::game;
- Preferences::flash.clear();setup();menuItem=SALVAGE;render(clockNow);tap(A);assert(choosing&&!wireless);
+ Preferences::flash.clear();setup();
+#ifdef MINICONSOLE_TFT114
+ TFTLibrary::shelf = TFTLibrary::Arcade;
+#endif
+ menuItem=SALVAGE;render(clockNow);tap(A);assert(choosing&&!wireless);
  gpioTap(DOWN);assert(row==1);for(int i=0;i<9;++i)tap(RIGHT);assert(seats==5);for(int i=0;i<9;++i)tap(LEFT);assert(seats==2);
  render(clockNow);gpioTap(A);assert(!choosing&&match.phase==Phase::Handoff&&match.players==2);tap(A);assert(match.phase==Phase::Playing&&!saveCheckpoint(clockNow));
  match.deck[0]=4;match.deck[1]=2;gpioTap(A);gpioTap(A);assert(match.pot==6);render(clockNow);

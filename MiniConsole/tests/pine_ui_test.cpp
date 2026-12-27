@@ -117,6 +117,9 @@ int main() {
   checkSaveCompatibility();
   Preferences::flash.clear();
   reboot();
+#ifdef MINICONSOLE_TFT114
+  TFTLibrary::shelf = TFTLibrary::Arcade;
+#endif
   menuItem = nextVisibleGame(PINE_DIVIDE, 1);
   press(LEFT, 100);
   assert(menuItem == PINE_DIVIDE);
@@ -145,6 +148,9 @@ int main() {
   press(B, 600);
   reboot();
   assert(screen == HOME && checkpointAvailable);
+#ifdef MINICONSOLE_TFT114
+  TFTLibrary::shelf = TFTLibrary::Arcade;
+#endif
   menuItem = nextVisibleGame(PINE_DIVIDE, 1);
   press(LEFT, 650);
   press(A, 700);

@@ -18,6 +18,9 @@ void dump(const char *name,uint32_t now){
 int main(int argc,char **argv){
   if(argc>1)outputDir=argv[1];Preferences::flash.clear();setup();
   static_assert(DOOM==5&&MOTORWAYS==6,"Never renumber persisted game IDs");
+#ifdef MINICONSOLE_TFT114
+  TFTLibrary::shelf = TFTLibrary::Arcade;
+#endif
   menuItem=MOTORWAYS;changeScreen(HOME);dump("library",1000);press(A,1010);assert(screen==NEW_READY);dump("ready",1020);
   press(A,1100);assert(screen==NEW_PLAYING&&motorways.valid());dump("start",1100);
   fixedStart(motorways,42); // Controlled geometry for exact button/road-cost checks.
