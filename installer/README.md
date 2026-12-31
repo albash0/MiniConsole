@@ -1,9 +1,8 @@
 # MiniConsole web installer
 
-Build and flash TFT and OLED presets from a desktop browser. The installer
-opens on the latest TFT or OLED build and can install archived firmware. Game boxes select which games appear
-in the console library. Fuse Yard and Redline Relay are available from v5.2.0 on TFT Arcade and TFT Standard. To install either, use the Arcade library preset or select the games individually. Selecting SNES switches to TFT Complete, which has room for the emulators and existing arcade games. SNES, Game Boy and Switchback Sprint are available for TFT. Switchback Sprint includes solo time trials and two-lap races for 2–5 consoles. Flip 7 offers
-local and 2–5-console ESP-NOW play; Pocket Partners now has 32 rooms for 2–4 consoles and uses the repaired shared link.
+Flash the OLED and original headered TFT consoles from a desktop browser. The installer includes current and archived firmware, and selects the smallest TFT edition that fits your game choices. See the [game catalog](../docs/GAMES.md) for edition and multiplayer support.
+
+For the solder-down **P7 R10** carrier, use the [breakout source build](../docs/BUILD.md#p7-r10-breakout-build) and follow the [R10 soldering and bring-up guide](../hardware/pcb/p7-r10/ASSEMBLY.md).
 
 ## Change your presets
 

@@ -1,30 +1,17 @@
 # MiniConsole user guide
 
-These controls apply to the OLED and TFT profiles unless a section specifies otherwise. Hardware validation described in the source project's development records does not establish every third-party board's compatibility.
+Use the [game catalog](GAMES.md) to find the display, firmware edition, and player count for each game. This guide focuses on playing and configuring the current release.
 
-### Pocket Partners (two consoles)
+### Pocket Partners (2–4 consoles)
 
-Select **Pocket Partners** from the library. Choose **Host** on one console and
-**Join** on the other, press A to open, then A on both to ready up. The same room
-code confirms the pair. No router is required. Coral is the host, cyan is the
-joining player; a small arrow identifies your character.
+Open **Pocket Partners** and use Up/Down to highlight **Role**, **Room**, or **Players**. Use Left/Right to change the selected field. On one console, choose **Host**, pick an unlocked room and set the player count. Choose **Join** on the others. Press A to open the lobby and again to ready up. Check that every console shows the same room code. Use matching firmware across the group.
 
-- Left/Right: walk. A: jump (release between jumps).
-- Hold B while walking against a crate to push it.
-- Up: pause or resume both consoles. While paused, A resumes, Down retries the
-  room, and B returns both players to the library.
-- Reach a shared key and get both characters into the doorway. Stand on your
-  partner to reach higher platforms; pressure plates can be held by a player
-  or crate. A short gate grace period allows safe passage.
-- A after a fall restarts the room for both. A after clearing advances both.
+- Move with Left/Right and jump with A. Hold B to push crates or grab a partner.
+- Up pauses or resumes the group. While paused, A also resumes, Down retries the room, and B exits.
+- Collect the key and bring every player to the exit. Use crates and teammates to work the switches and reach higher platforms.
+- After a fall, press A to retry. After a clear, press A to advance.
 
-Ten original single-screen rooms introduce stacking, switch relays, crate
-weights, gaps and a final combined puzzle. Completed rooms unlock for replay;
-Up/Down selects an unlocked starting room before hosting. Unlocks persist in a
-separate NVS key (`pocketLevel`) and do not replace solo checkpoints. The host
-runs fixed-step shared physics; clients send repeated input counters and receive
-world snapshots. Brief link stalls freeze the simulation; an eight-second
-outage shows Link Lost. Pause/exit/retry apply to both players.
+The campaign has **32 rooms** across four worlds. Cleared rooms unlock for replay and progress is saved on the console. A brief link stall pauses shared gameplay. If **LINK LOST** appears, return to the library and host or join again.
 
 ### Two-console Block Battle
 
@@ -36,9 +23,7 @@ Doubles send one garbage row, triples two, Tetrises four; clears cancel queued
 incoming rows before attacking. Garbage arrives between pieces and has one hole
 per row. The side bars show queued incoming rows and the opponent's stack height.
 A pauses/resumes both games; B while paused forfeits. After results, Up/A opens
-the rematch lobby and B returns to the library. Battle runs do not replace solo
-checkpoints or high scores. Wireless runs only in the battle lobby/match and is
-stopped on exit and before Doom. No router or internet is needed (ESP-NOW ch6).
+the rematch lobby and B returns to the library. Battle runs have separate results from solo checkpoints and high scores. The lobby and match use ESP-NOW without a router. The original default channel is 6. Use the same wireless settings across the group.
 
 
 ### TFT wiring and display
@@ -66,22 +51,14 @@ wrapping. Tetris uses 10-pixel textured tiles, a tinted landing outline, a
 native next-piece preview, and native flash/wipe/collapse effects. Sokoban also uses a native 15-pixel tile board with themed walls, boxes,
 targets and player graphics. The remaining arcade playfields retain their pixel art, scaled to 240×120 with native HUDs.
 Color distinguishes pieces, sprites, bricks, puzzle elements and confetti.
-Doom composes a native **240×135 RGB565** frame with its original palette and
+Doom (legacy build) composes a native **240×135 RGB565** frame with its original palette and
 native-resolution HUD/pause overlay. Its display task yields one FreeRTOS tick
 after each frame so the CPU 0 idle task can run and service its watchdog.
 Display transfers use 40MHz SPI;
 framebuffers are allocated without large global SRAM arrays, with the full-panel
 and Doom color buffers in PSRAM. No battery-charger controls are changed.
 
-For first installation on a new TFT board, including Doom's shareware assets:
-
-```sh
-python3 MiniConsole/tools/build_doom.py --display tft --port /dev/cu.usbmodem1101 --assets
-```
-
-Use the actual serial port; omit `--assets` for later application updates.
-`DISPLAY_PROFILE=tft sh MiniConsole/tests/run_tests.sh` runs controller/UI/save
-tests through the TFT backend as well as the dedicated RGB565/rotation tests.
+Use the [build and installation guide](BUILD.md) to choose firmware for the original TFT or the P7 R10 solder-down carrier.
 
 | Connection | OLED GPIO | TFT GPIO |
 | --- | --- | --- |
@@ -103,7 +80,7 @@ Buttons connect their GPIO to GND and use internal pull-ups. OLED power is
 
 ## Controls
 
-- Library: Left/Right (or Up/Down) selects a cartridge; A opens; B opens System.
+- TFT home shows Recently played, Favorites, and Arcade alongside the other installed entries. Open **System → All games** to browse the full library. Use A to open a selection and B to open System.
 - System: Up/Down selects Settings, How to Play or Button Test; A opens; B returns to the library.
 - Snake: D-pad steers. A or B pauses.
 - Tetris: turn the console 90° clockwise, placing the D-pad below the
@@ -125,7 +102,7 @@ Buttons connect their GPIO to GND and use internal pull-ups. OLED power is
   screen selects an unlocked level. After a clear, A advances; B returns home.
 - Breakout/Invaders/Sokoban paused: A resumes, Left restarts, B returns home.
 - Breakout/Invaders game over: A retries; B returns home.
-- Doom: Up/Down walks; Left/Right turns; A fires and confirms menus; B uses
+- Doom (legacy build only): Up/Down walks; Left/Right turns; A fires and confirms menus; B uses
   doors/switches and goes back in menus, including when turning. To change
   weapon, hold B for at least 0.4 seconds, then tap Left/Right. Pressing B while
   already turning keeps the normal Use action and does not change weapons.
@@ -140,7 +117,7 @@ Buttons connect their GPIO to GND and use internal pull-ups. OLED power is
   A resumes, cycles the tool, changes the palette, restarts or returns home. B returns home.
 - Settings: Up/Down selects; Left/Right or A changes; B returns to System.
 - Button test: all six buttons highlight; hold B for 0.8 seconds to return to System.
-- How to Play: Left/Right switches between all seven games and the Tetris scoring page.
+- How to Play: Left/Right switches between all arcade games and the Tetris scoring page.
 
 Only Tetris rotates; the library, system screens and other games stay horizontal.
 Portrait D-pad mapping after the physical turn is Up=GPIO12, Right=GPIO10,
@@ -285,7 +262,7 @@ Hold A for 1.2 seconds in the library to enable Going Out mode. Its first home
 page is a drink counter. Tap and release A to add one drink and play a liquid
 pour animation; taps continue to work during the animation. Hold B for 1.2
 seconds to reset the count. A short B press opens System. Use the D-pad to browse
-the counter and all seven games. Hold A for 1.2 seconds on the counter to disable
+the counter and the arcade games. Hold A for 1.2 seconds on the counter to disable
 the mode. Holding A during gameplay keeps its normal game function.
 
 Both mode and count persist immediately after each change. With the mode enabled,
@@ -308,12 +285,12 @@ in Settings; retry the edit.
 
 ### Going Out games
 
-The hidden library now has ten pages: Counter, Reaction Duel, High or Low,
-Pass the Bomb, then the seven arcade games. Use Left/Right or Up/Down to browse;
+The hidden library now has multiple pages: Counter, Reaction Duel, High or Low,
+Pass the Bomb, then the arcade games. Use Left/Right or Up/Down to browse;
 tap A to open a game. Each party game opens with instructions. **Left returns
 to its library card at any time.** Holding A on a library card returns to the
 counter; hold A on the counter to leave Going Out mode. The normal library
-continues to show only its seven arcade games.
+shows all installed arcade games.
 
 - **Reaction Duel:** two players take A and B. A readies the round, then wait
   for GO before pressing your button. The first player wins; an early press
@@ -336,7 +313,7 @@ current game session; rebooting opens the persistent counter as before.
 
 ## Pause, power off and resume
 
-Pause the game and wait for **SAVED** on the OLED before switching off.
+Pause the game and wait for **SAVED** before switching off.
 After power-on, the Continue screen offers **A: Resume**, **B: Library** or
 **Left: New game**. For Tetris, turn the console right 90° before pressing A.
 The saved cartridge also shows **SAVED GAME** in the library.
@@ -358,7 +335,7 @@ it before showing SAVED. It never saves every frame. Invalid or incompatible
 checkpoints are ignored at boot, leaving the library usable. Existing settings,
 high scores and completed Sokoban levels use their existing NVS keys.
 
-Doom uses a separate native save slot. During live gameplay, A+B opens a frozen
+Doom (legacy build only) uses a separate native save slot. During live gameplay, A+B opens a frozen
 pause screen and saves the full Doom level state. Wait for **SAVED** before
 switching off. At boot, A on Continue restores that level, player inventory,
 position, enemies and world state. Doom's cartridge also offers Continue;
@@ -411,7 +388,7 @@ SSD1306's specified I²C timing rather than overclocking the bus.
 
 ## Fuse Yard
 
-Open **Arcade → Fuse Yard**. Choose **Solo vs CPU**, **Host a yard**, or **Join a yard**. For wireless, guests press A to ready and the host presses A to start. Use the D-pad to run and A to drop a charge. Break crates to find upgrades. When you have a rail token, press B while standing on the center track to roll a charge. Hold Left while pressing B to roll it left. Watch for the flashing freight warning and get clear of the tracks. The last survivor scores one point. The highest score after five rounds wins. The host presses A on the results screen to rematch. Hold B during a match to leave.
+Open **Arcade → Fuse Yard**. Choose **Solo vs CPU**, **Host a yard**, or **Join a yard**. For wireless, guests press A to ready and the host presses A to start. Use the D-pad to move. Press A to drop a charge. Break crates to find range and capacity upgrades or rail tokens. When you have a rail token, press B on the center track to roll a charge. Hold Left while pressing B to send it left. Watch for the flashing freight warning and get clear of the tracks. The last survivor scores one point. The highest score after five rounds wins. The host presses A on the results screen to rematch. Hold B during a match to leave.
 
 ## Redline Relay
 

@@ -1,5 +1,7 @@
 # P7 R10 · flush microSD
 
+[Soldering guide and parts matrix](ASSEMBLY.md) · [Matching case](../../case/p7-r10/) · [Validation and runtime status](../../../VALIDATION.md#p7-r10-validation)
+
 Open [the project](MiniConsoleTFT114-Breakout.kicad_pro) in KiCad 10. The [KiCad ZIP](../archive/P7-R10-KiCad.zip) keeps the local footprint and symbol libraries with the board and schematic. The [fabrication ZIP](../archive/P7-R10-Gerbers.zip) contains four copper layers, the board cutouts, separate plated and non-plated drills, and the rear paste layer for a bottom stencil.
 
 The carrier measures **70.10 × 30.10 × 1.60 mm**. The board uses a solder-down ESP32-S3 SuperMini and ST7789 TFT breakout. For the TFT, verify the plated holes and compare the connector order to the carrier before soldering through the empty barrels. Dry-fit the module against the milled pockets before soldering. Fit one switch per face-button position. The 6 × 6 × 5 mm silent two-terminal switches are the case reference. The alternate 6 × 6 × 3.1 mm four-terminal switches are 1.9 mm lower, and alternate A sits 1.12 mm farther toward the top. Alternate DOWN sits 0.70 mm closer to the card edge and rotates 90 degrees. Check actuator reach and opening alignment before committing to the alternate switches.
