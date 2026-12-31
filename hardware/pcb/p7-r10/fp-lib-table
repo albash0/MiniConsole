@@ -1,0 +1,2 @@
+(fp_lib_table (version 7)
+ (lib (name "MiniConsoleBreakout")(type "KiCad")(uri "${KIPRJMOD}/MiniConsoleBreakout.pretty")(options "")(descr "MiniConsole local library")))

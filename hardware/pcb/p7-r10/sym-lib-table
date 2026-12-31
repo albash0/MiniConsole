@@ -1,0 +1,2 @@
+(sym_lib_table (version 7)
+ (lib (name "MiniConsoleBreakout")(type "KiCad")(uri "${KIPRJMOD}/MiniConsoleBreakout.kicad_sym")(options "")(descr "MiniConsole local library")))

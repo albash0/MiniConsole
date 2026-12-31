@@ -1,0 +1,52 @@
+(version 1)
+
+# The actual component bodies clear. These pairs overlap only in stock assembly courtyards.
+
+(rule "Q1 and BZ1 hand assembly"
+  (condition "A.Reference == 'Q1' && B.Reference == 'BZ1'")
+  (constraint courtyard_clearance (min -1mm)))
+
+(rule "Q1 and R8 hand assembly"
+  (condition "A.Reference == 'Q1' && B.Reference == 'R8'")
+  (constraint courtyard_clearance (min -1mm)))
+
+(rule "Q1 and R9 hand assembly"
+  (condition "A.Reference == 'Q1' && B.Reference == 'R9'")
+  (constraint courtyard_clearance (min -1mm)))
+
+(rule "U1 and C5 hand assembly"
+  (condition "A.Reference == 'U1' && B.Reference == 'C5'")
+  (constraint courtyard_clearance (min -1mm)))
+
+(rule "R14 and R13 hand assembly"
+  (condition "A.Reference == 'R14' && B.Reference == 'R13'")
+  (constraint courtyard_clearance (min -1mm)))
+
+(rule "R14 and R7 hand assembly"
+  (condition "A.Reference == 'R14' && B.Reference == 'R7'")
+  (constraint courtyard_clearance (min -1mm)))
+
+(rule "R13 and R7 hand assembly"
+  (condition "A.Reference == 'R13' && B.Reference == 'R7'")
+  (constraint courtyard_clearance (min -1mm)))
+
+(rule "R10 and SW6 hand assembly"
+  (condition "A.Reference == 'R10' && B.Reference == 'SW6'")
+  (constraint courtyard_clearance (min -1mm)))
+
+(rule "BZ1 and SW5 hand assembly"
+  (condition "A.Reference == 'BZ1' && B.Reference == 'SW5'")
+  (constraint courtyard_clearance (min -1mm)))
+
+(rule "BZ1 and SW7 hand assembly"
+  (condition "A.Reference == 'BZ1' && B.Reference == 'SW7'")
+  (constraint courtyard_clearance (min -1mm)))
+
+(rule "C3 and R7 hand assembly"
+  (condition "A.Reference == 'C3' && B.Reference == 'R7'")
+  (constraint courtyard_clearance (min -1mm)))
+
+# The physical J7 housing clears SW1 by 0.75 mm in Y. Only the assembly courtyards overlap.
+(rule "J7 and SW1 hand assembly"
+  (condition "A.Reference == 'J7' && B.Reference == 'SW1'")
+  (constraint courtyard_clearance (min -1mm)))

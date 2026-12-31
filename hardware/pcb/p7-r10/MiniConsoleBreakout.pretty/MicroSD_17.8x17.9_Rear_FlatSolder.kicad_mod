@@ -1,0 +1,174 @@
+(footprint "MicroSD_17.8x17.9_Rear_FlatSolder"
+	(version 20260206)
+	(generator "pcbnew")
+	(generator_version "10.0")
+	(layer "F.Cu")
+	(property "Reference" "J6"
+		(at 0 0 180)
+		(layer "F.SilkS")
+		(hide yes)
+		(uuid "7cc584b5-6dd4-4660-9362-f90a1b7afe01")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify mirror)
+		)
+	)
+	(property "Value" "3.3 V 17.8x17.9 microSD breakout"
+		(at 0 0 180)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "6bd554be-8971-4b50-8d30-8dfc914c7487")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify mirror)
+		)
+	)
+	(property "Datasheet" ""
+		(at 0 0 180)
+		(layer "B.Fab")
+		(hide yes)
+		(uuid "2f9fd756-463b-49f3-a007-f4a2bd8652b7")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify mirror)
+		)
+	)
+	(property "Description" ""
+		(at 0 0 180)
+		(layer "B.Fab")
+		(hide yes)
+		(uuid "4d788e32-9593-4b00-aada-5e1d011e69a4")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify mirror)
+		)
+	)
+	(attr smd)
+	(duplicate_pad_numbers_are_jumpers no)
+	(fp_line
+		(start -2.85 -16.75)
+		(end -2.85 1.05)
+		(stroke
+			(width 0.1)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "20ba4bc6-593d-4b88-b3d0-2375ca40d69b")
+	)
+	(fp_line
+		(start -2.85 1.05)
+		(end 15.05 1.05)
+		(stroke
+			(width 0.1)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "7c982fd6-1343-496a-98c0-815577307200")
+	)
+	(fp_line
+		(start 3.18 -19.55)
+		(end 3.18 -7.55)
+		(stroke
+			(width 0.1)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "48242801-0399-4f66-8023-cd4339005a32")
+	)
+	(fp_line
+		(start 3.18 -7.55)
+		(end 14.35 -7.55)
+		(stroke
+			(width 0.1)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "d55de6b1-4982-46be-a94b-11e2a44f76c4")
+	)
+	(fp_line
+		(start 14.35 -19.55)
+		(end 3.18 -19.55)
+		(stroke
+			(width 0.1)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "833a2c1d-2bd6-4824-adc2-bc07f2eb2ffa")
+	)
+	(fp_line
+		(start 14.35 -7.55)
+		(end 14.35 -19.55)
+		(stroke
+			(width 0.1)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "55dc14f3-cb4d-4f5c-8f8e-1dd9e6742b5d")
+	)
+	(fp_line
+		(start 15.05 -16.75)
+		(end -2.85 -16.75)
+		(stroke
+			(width 0.1)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "0745b0f9-15aa-417f-8b03-c298c284a91d")
+	)
+	(fp_line
+		(start 15.05 1.05)
+		(end 15.05 -16.75)
+		(stroke
+			(width 0.1)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "cb239dd7-e172-4fc5-87c1-1be2a1b4cb4e")
+	)
+	(pad "1" smd roundrect
+		(at 0 0.28)
+		(size 1.57 2.65)
+		(layers "F.Cu" "F.Mask")
+		(roundrect_rratio 0.12) (thermal_bridge_angle 45)
+		(uuid "834aa8da-fc9e-478d-ab79-4158a42d6870")
+	)
+	(pad "2" smd roundrect
+		(at 2.54 0.28)
+		(size 1.57 2.65)
+		(layers "F.Cu" "F.Mask") (roundrect_rratio 0.12)
+		(uuid "8e7ea518-f647-4649-bfa2-6393c3bcf3b5")
+	)
+	(pad "3" smd roundrect
+		(at 5.08 0.28)
+		(size 1.57 2.65)
+		(layers "F.Cu" "F.Mask") (roundrect_rratio 0.12)
+		(uuid "56ed97fe-cb1c-4e92-aa00-b9b7db4d558a")
+	)
+	(pad "4" smd roundrect
+		(at 7.62 0.28)
+		(size 1.57 2.65)
+		(layers "F.Cu" "F.Mask") (roundrect_rratio 0.12)
+		(uuid "bfa2af3d-635e-47ab-8a8b-57d75420e5df")
+	)
+	(pad "5" smd roundrect
+		(at 10.16 0.28)
+		(size 1.57 2.65)
+		(layers "F.Cu" "F.Mask") (roundrect_rratio 0.12)
+		(uuid "f8b2bdc0-5c57-42f0-90a6-c6d99fa0709b")
+	)
+	(pad "6" smd roundrect
+		(at 12.7 0.28)
+		(size 1.57 2.65)
+		(layers "F.Cu" "F.Mask") (roundrect_rratio 0.12)
+		(uuid "6dc36d17-0017-47c8-8c0f-c414e6d83784")
+	)
+	(embedded_fonts no)
+)

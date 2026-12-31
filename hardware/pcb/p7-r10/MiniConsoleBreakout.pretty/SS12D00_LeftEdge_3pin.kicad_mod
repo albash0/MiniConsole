@@ -1,0 +1,117 @@
+(footprint "SS12D00_LeftEdge_3pin"
+	(version 20260206)
+	(generator "pcbnew")
+	(generator_version "10.0")
+	(layer "F.Cu")
+	(property "Reference" "SW7"
+		(at 0 0 0)
+		(layer "F.SilkS")
+		(hide yes)
+		(uuid "ece939ed-69a2-4b51-9e7a-67d38df700db")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(property "Value" "SS12D00 Battery switch"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "753aa776-b87f-46a1-abd5-ab1d9a63944f")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(property "Datasheet" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "0807f216-6d67-4535-bf33-7ac848ffece8")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(property "Description" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "e3a2f493-ddcc-48fa-aaa8-bbc22010743d")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(attr through_hole)
+	(duplicate_pad_numbers_are_jumpers no)
+	(fp_line
+		(start -9.42 -4.2)
+		(end -1.8 -4.2)
+		(stroke
+			(width 0.15)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "83b49e03-ea08-4abf-943e-e8527d440ac2")
+	)
+	(fp_line
+		(start -9.42 4.2)
+		(end -9.42 -4.2)
+		(stroke
+			(width 0.15)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "a07f52d7-f6a0-4f46-b8f0-e0ad9f8349cf")
+	)
+	(fp_line
+		(start -1.8 -4.2)
+		(end -1.8 4.2)
+		(stroke
+			(width 0.15)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "37617a0f-11d0-4f35-81e7-a9d8305467dc")
+	)
+	(fp_line
+		(start -1.8 4.2)
+		(end -9.42 4.2)
+		(stroke
+			(width 0.15)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "45584212-e856-43c2-83b6-b0fed10e3d1f")
+	)
+	(pad "1" thru_hole circle
+		(at 0 2.5)
+		(size 1.7 1.7)
+		(drill 0.9)
+		(layers "*.Cu")
+		(remove_unused_layers no)
+		(uuid "fcac3dcc-69e3-4202-898b-61718fe8eeda")
+	)
+	(pad "2" thru_hole circle
+		(at 0 0)
+		(size 1.7 1.7)
+		(drill 0.9)
+		(layers "*.Cu")
+		(remove_unused_layers no)
+		(uuid "9acf6981-5ecf-49b5-997b-acc0cad15ee4")
+	)
+	(pad "3" thru_hole circle
+		(at 0 -2.5)
+		(size 1.7 1.7)
+		(drill 0.9)
+		(layers "*.Cu")
+		(remove_unused_layers no)
+		(uuid "ccd5f8f4-503c-4bec-b55a-1f2121a71373")
+	)
+	(embedded_fonts no)
+)

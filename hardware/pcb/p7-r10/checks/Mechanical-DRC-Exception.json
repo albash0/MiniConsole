@@ -1,0 +1,23 @@
+{
+  "type": "npth_inside_courtyard",
+  "items": [
+    {
+      "description": "NPTH pad of J6",
+      "pos": {
+        "x": 56.43,
+        "y": 24.7
+      },
+      "uuid": "4c6f915d-7ece-4745-b06c-17bf791e5775"
+    },
+    {
+      "description": "Footprint SW2",
+      "pos": {
+        "x": 58.13,
+        "y": 21.2982
+      },
+      "uuid": "1cb97046-687c-4d4b-bb6d-1627ce6f1877"
+    }
+  ],
+  "reason": "J6 locating peg ends 0.6 mm into a 1.6 mm board from the rear; SW2 is surface mounted on the opposite front. No pad or metal is in the drill area. The peg stops 1.0 mm below the front board surface. The front switch plastic housing can bridge this drilled area without contact. Socket post depth from TF-01A manufacturer drawing: total2.45 minus body1.85=0.60mm.",
+  "excluded_marker": "npth_inside_courtyard|56430000|24700000|4c6f915d-7ece-4745-b06c-17bf791e5775|1cb97046-687c-4d4b-bb6d-1627ce6f1877"
+}

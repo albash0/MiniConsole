@@ -1,0 +1,73 @@
+(footprint "Piezo_Wire_P2.54_Rear"
+	(version 20260206)
+	(generator "pcbnew")
+	(generator_version "10.0")
+	(layer "F.Cu")
+	(property "Reference" "BZ1"
+		(at 0 0 180)
+		(layer "F.SilkS")
+		(hide yes)
+		(uuid "68f737b4-492b-474b-a304-4d124df7d8d9")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify mirror)
+		)
+	)
+	(property "Value" "Passive piezo wire pads"
+		(at 0 0 180)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "f4aefbac-b6f3-489f-89da-83433ae5f09d")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify mirror)
+		)
+	)
+	(property "Datasheet" ""
+		(at 0 0 180)
+		(layer "B.Fab")
+		(hide yes)
+		(uuid "449bee80-9a2e-47fa-bfb1-e5669230976a")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify mirror)
+		)
+	)
+	(property "Description" ""
+		(at 0 0 180)
+		(layer "B.Fab")
+		(hide yes)
+		(uuid "c01d3a37-57e9-4edd-a4be-e4c52a13926d")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify mirror)
+		)
+	)
+	(attr through_hole dnp)
+	(duplicate_pad_numbers_are_jumpers no)
+	(pad "1" thru_hole circle
+		(at 0 0)
+		(size 1.55 1.55)
+		(drill 0.85)
+		(layers "F.Cu" "B.Cu" "In1.Cu" "In2.Cu")
+		(remove_unused_layers no)
+		(uuid "75fe3bf9-4bc9-4a91-952b-384a6b36fe53")
+	)
+	(pad "2" thru_hole circle
+		(at 0 -2.54)
+		(size 1.55 1.55)
+		(drill 0.85)
+		(layers "F.Cu" "B.Cu" "In1.Cu" "In2.Cu")
+		(remove_unused_layers no)
+		(uuid "85a706bb-eefc-4860-8469-3f5070b4b502")
+	)
+	(embedded_fonts no)
+)

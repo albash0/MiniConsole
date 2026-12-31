@@ -1,0 +1,63 @@
+(footprint "Probe_1.70mm_Front"
+	(version 20260206)
+	(generator "pcbnew")
+	(generator_version "10.0")
+	(layer "F.Cu")
+	(property "Reference" "TP14"
+		(at 0 0 180)
+		(layer "F.SilkS")
+		(hide yes)
+		(uuid "601089e0-7fc7-4115-a361-70b60bb47e17")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify mirror)
+		)
+	)
+	(property "Value" "GPIO14"
+		(at 0 0 180)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "da9b07da-033d-4b04-ab0f-d7993a21da4c")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify mirror)
+		)
+	)
+	(property "Datasheet" ""
+		(at 0 0 180)
+		(layer "B.Fab")
+		(hide yes)
+		(uuid "c091c116-c7e1-49c0-b08d-92a477da4e2b")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify mirror)
+		)
+	)
+	(property "Description" ""
+		(at 0 0 180)
+		(layer "B.Fab")
+		(hide yes)
+		(uuid "7fdab053-d6cb-4346-9d84-0d0e798edf5a")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify mirror)
+		)
+	)
+	(attr smd exclude_from_pos_files exclude_from_bom)
+	(duplicate_pad_numbers_are_jumpers no)
+	(pad "1" smd circle
+		(at 0 0)
+		(size 1.7 1.7)
+		(layers "F.Cu" "F.Mask")
+		(uuid "4bcb7d23-5d5b-438a-a53d-1b7d4270f15e")
+	)
+	(embedded_fonts no)
+)

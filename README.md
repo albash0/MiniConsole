@@ -121,6 +121,8 @@ The TFT version adds native menus, selected native game renderers, themes, and c
 
 | Version or part | Files |
 | --- | --- |
+| PCB revision history | [OLED, headered TFT, solder-down prototypes and all available P7 revisions](hardware/pcb/) |
+| P7 R10 solder-down TFT carrier | [KiCad and fabrication files](hardware/pcb/p7-r10/) · [Matching case](hardware/case/p7-r10/) |
 | OLED carrier V1.7 | [KiCad, Gerbers, BOM and board notes](MiniConsole/PCB/) |
 | 1.14-inch ST7789 TFT carrier V1.3 | [KiCad, Gerbers, BOM and board notes](MiniConsole/PCB-TFT114/) |
 | Keyed TFT enclosure | [Individual STEP/STL fronts, plain rears and buttons](hardware/case/) |

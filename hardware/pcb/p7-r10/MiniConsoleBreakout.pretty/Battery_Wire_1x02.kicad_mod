@@ -1,0 +1,110 @@
+(footprint "Battery_Wire_1x02"
+	(version 20260206)
+	(generator "pcbnew")
+	(generator_version "10.0")
+	(layer "F.Cu")
+	(property "Reference" "J3"
+		(at 0 0 0)
+		(layer "F.SilkS")
+		(hide yes)
+		(uuid "0c545259-93d1-4f4b-a21f-5b0b0b6e5e62")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(property "Value" "Battery pigtail"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "975910e0-1fff-4119-898b-c453facb7a13")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(property "Datasheet" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "89f14f09-e7dd-452d-b19b-14d62a58498b")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(property "Description" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "efa49bb4-7e25-4f73-8e07-d4f7028f85c3")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(attr through_hole)
+	(duplicate_pad_numbers_are_jumpers no)
+	(fp_line
+		(start -2.35 -1.05)
+		(end 2.35 -1.05)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.CrtYd")
+		(uuid "4167bd92-c4d0-4fa5-b6da-fc878cc5ee20")
+	)
+	(fp_line
+		(start -2.35 1.05)
+		(end -2.35 -1.05)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.CrtYd")
+		(uuid "ff720d05-0407-43d7-9db2-12adc308b4a9")
+	)
+	(fp_line
+		(start 2.35 -1.05)
+		(end 2.35 1.05)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.CrtYd")
+		(uuid "a88c074d-a309-48e0-a5b8-f94da5f74be4")
+	)
+	(fp_line
+		(start 2.35 1.05)
+		(end -2.35 1.05)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.CrtYd")
+		(uuid "50730e33-bb31-4679-a27e-c3952bddf6b9")
+	)
+	(pad "1" thru_hole rect
+		(at 1.27 0)
+		(size 1.85 1.85)
+		(drill 0.9)
+		(layers "*.Cu")
+		(remove_unused_layers no)
+		(thermal_bridge_angle 45)
+		(uuid "7e79edb7-2fe6-476b-aa35-a8f184112017")
+	)
+	(pad "2" thru_hole circle
+		(at -1.27 0)
+		(size 1.85 1.85)
+		(drill 0.9)
+		(layers "*.Cu")
+		(remove_unused_layers no)
+		(uuid "e652efd6-db74-4cff-a922-f3d9777cb324")
+	)
+	(embedded_fonts no)
+)
