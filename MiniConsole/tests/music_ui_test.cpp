@@ -9,7 +9,7 @@ void tap(Key key){down(key);up(key);}
 void reboot(){screen=HOME;checkpointAvailable=false;now=clockNow=0;for(auto &b:buttons)b=Button{};prefs=Preferences{};setup();}
 void openMusic(){changeScreen(SETTINGS);settingItem=0;
 #ifdef MINICONSOLE_TFT114
- tap(UP);assert(settingItem==lightsSettingItem());tap(UP);assert(settingItem==wirelessSettingItem());
+ tap(UP);assert(settingItem==toolsSettingItem());tap(UP);assert(settingItem==wirelessSettingItem());
 #endif
  tap(UP);assert(settingItem==muteSettingItem());tap(UP);assert(settingItem==musicSettingItem());render(now);}
 int main(){

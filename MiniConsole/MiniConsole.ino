@@ -78,7 +78,7 @@ enum SystemItem : uint8_t {
 #ifdef MINICONSOLE_TFT114
   SYSTEM_SLEEP,
 #else
-  SYSTEM_WIRELESS, SYSTEM_LIGHTS,
+  SYSTEM_WIRELESS, SYSTEM_TOOLS,
 #endif
   SYSTEM_ITEM_COUNT
 };
@@ -118,7 +118,7 @@ enum GameId : uint8_t { SNAKE, BLOCKS, BREAKOUT, INVADERS, SOKOBAN, DOOM, MOTORW
 #endif
   SALVAGE, PINE_DIVIDE,
 #ifdef MINICONSOLE_TFT114
-  SWITCHBACK,
+  SWITCHBACK, PONG,
 #endif
 #ifdef MINICONSOLE_RAIL_GAMES
   FUSE_YARD, REDLINE_RELAY,
@@ -140,7 +140,7 @@ constexpr const char *GAME_NAMES[] = {"SNAKE", "TETRIS", "BREAKOUT", "INVADERS",
 #endif
   , "FLIP 7", "OREGON TRAIL"
 #ifdef MINICONSOLE_TFT114
-  , "SWITCHBACK SPRINT"
+  , "SWITCHBACK SPRINT", "PONG"
 #endif
 #ifdef MINICONSOLE_RAIL_GAMES
   , "FUSE YARD", "REDLINE RELAY"
@@ -158,7 +158,7 @@ constexpr const char *GAME_GENRES[] = {"ARCADE", "PUZZLE", "ARCADE", "SHOOTER", 
 #endif
   , "PUSH YOUR LUCK", "TRAIL SURVIVAL"
 #ifdef MINICONSOLE_TFT114
-  , "RACING"
+  , "RACING", "2 CONSOLES"
 #endif
 #ifdef MINICONSOLE_RAIL_GAMES
   , "ARENA SURVIVAL", "MOMENTUM PLATFORMER"
@@ -190,6 +190,7 @@ uint16_t visibleGames = availableGames;
 bool gameVisible(uint8_t id) {
   if (id >= GAME_COUNT) return false;
 #ifdef MINICONSOLE_TFT114
+  if (id == PONG) return true;
   if (id == SWITCHBACK) return visibleGames & RACE_MASK;
 #endif
 #ifdef MINICONSOLE_RAIL_GAMES
@@ -390,8 +391,8 @@ uint8_t musicSettingItem() { return settingsCount()-2; }
 uint8_t muteSettingItem() { return settingsCount()-1; }
 #ifdef MINICONSOLE_TFT114
 uint8_t wirelessSettingItem() { return settingsCount(); }
-uint8_t lightsSettingItem() { return wirelessSettingItem() + 1; }
-uint8_t visibleSettingsCount() { return lightsSettingItem() + 1; }
+uint8_t toolsSettingItem() { return wirelessSettingItem() + 1; }
+uint8_t visibleSettingsCount() { return toolsSettingItem() + 1; }
 #endif
 
 bool saveSoundMuted(bool muted, uint32_t now) {
@@ -1000,6 +1001,8 @@ void saveArcadeBest() {
 
 #include "ConsoleName.h"
 #include "ConsoleLight.h"
+#include "EspLightsApp.h"
+#include "ConsoleTools.h"
 #include "DecorativeController.h"
 #include "WebPreset.h"
 #include "PartnersController.h"
@@ -1007,6 +1010,7 @@ void saveArcadeBest() {
 #ifdef MINICONSOLE_TFT114
 #include "SwitchbackSprint.h"
 #include "SwitchbackController.h"
+#include "PongApp.h"
 #endif
 #ifdef MINICONSOLE_RAIL_GAMES
 #include "FuseYardApp.h"
@@ -1254,6 +1258,7 @@ void handleInput(uint32_t now) {
   if (TogetherApp::gameExit())return;
   if (screen==LIBRARY_CATALOG && buttons[RIGHT].pressed){TogetherApp::open();return;}
   if (screen == RACE_SCREEN) { SwitchbackApp::handle(now); return; }
+  if (screen == PONG_SCREEN) { PongApp::handle(now); return; }
   if (screen == LIBRARY_CATALOG) { TFTLibrary::catalog(now); return; }
 #endif
 #ifdef MINICONSOLE_SNES
@@ -1265,6 +1270,8 @@ void handleInput(uint32_t now) {
   if(screen==PARTNERS_ROOM){handlePartnersInput(now);return;}
   if (screen == CONSOLE_NAME) { handleConsoleName(now); return; }
   if (screen == LIGHT_APP) { ConsoleLight::handle(now); return; }
+  if (screen == TOOLS_SCREEN) { ConsoleTools::handle(now); return; }
+  if (screen == ESPLIGHTS_SCREEN) { EspLightsApp::handle(now); return; }
   if (screen == DECORATIVE_SCREEN) { DecorativeApp::handle(now); return; }
   if (screen == SALVAGE_SCREEN) { SalvageApp::handle(now); return; }
   if(screen==BATTLE_LOBBY){handleBattleLobby(now);return;}
@@ -1354,6 +1361,7 @@ void handleInput(uint32_t now) {
       else if(menuItem==SALVAGE)SalvageApp::open();
 #ifdef MINICONSOLE_TFT114
       else if(menuItem==SWITCHBACK)SwitchbackApp::open(now);
+      else if(menuItem==PONG)PongApp::open();
 #endif
 #ifdef MINICONSOLE_RAIL_GAMES
       else if(menuItem==FUSE_YARD)FuseYardApp::open(now);
@@ -1394,7 +1402,7 @@ void handleInput(uint32_t now) {
         case SYSTEM_BUTTON_TEST: changeScreen(BUTTON_TEST); testEnteredAt = now; break;
 #ifndef MINICONSOLE_TFT114
         case SYSTEM_WIRELESS: WirelessApp::open(); break;
-        case SYSTEM_LIGHTS: ConsoleLight::open(); break;
+        case SYSTEM_TOOLS: ConsoleTools::open(SYSTEM_MENU); break;
 #endif
 #ifdef MINICONSOLE_TFT114
         case SYSTEM_HUB: TogetherApp::open();break;
@@ -1418,10 +1426,10 @@ void handleInput(uint32_t now) {
     if (buttons[UP].pressed) settingItem = (settingItem + count - 1) % count;
     if (buttons[DOWN].pressed) settingItem = (settingItem + 1) % count;
 #ifdef MINICONSOLE_TFT114
-    if (settingItem == wirelessSettingItem() || settingItem == lightsSettingItem()) {
+    if (settingItem == wirelessSettingItem() || settingItem == toolsSettingItem()) {
       if (buttons[A].pressed) {
         if (settingItem == wirelessSettingItem()) WirelessApp::open();
-        else ConsoleLight::open();
+        else ConsoleTools::open(SETTINGS);
       }
       return;
     }
@@ -1803,7 +1811,7 @@ void drawCartridgeIcon(uint8_t id, int x, int y, uint32_t now) {
 #endif
     0x4E7F, 0xD64B,
 #ifdef MINICONSOLE_TFT114
-    0x5F5D,
+    0x5F5D, 0x47BF,
 #endif
 #ifdef MINICONSOLE_RAIL_GAMES
     0xFD45,0xFAE6,
@@ -1902,8 +1910,8 @@ void drawPartyIcon(uint8_t id, int x, int y, uint32_t now) {
   displayInk();
 }
 
-void drawLibraryFooter(const char *hint) {
-  textAt(3, 57, hint);
+void drawLibraryFooter() {
+  textAt(3, 57, "A:PLAY");
   textAt(oled.width() - 2 - int(strlen(FIRMWARE_VERSION)) * 6, 57, FIRMWARE_VERSION);
 }
 
@@ -1916,7 +1924,7 @@ void drawPartyLibrary(uint32_t now) {
   textAt(49, 28, partyItem == REACTION ? "DUEL / 2P" : partyItem == HIGH_LOW ? "CARD GAME" : "PASS IT ON");
   textAt(49, 39, partyItem == REACTION ? "FAST WINS" : partyItem == HIGH_LOW ? "ACE HIGH" : "RANDOM FUSE");
   oled.fillTriangle(2, 30, 6, 26, 6, 34, WHITE); oled.fillTriangle(125, 30, 121, 26, 121, 34, WHITE);
-  drawPageDots(partyItem + 1); drawLibraryFooter("A:PLAY B:SYSTEM");
+  drawPageDots(partyItem + 1); drawLibraryFooter();
 }
 
 void drawPartyCard(int x, uint8_t card, bool front, int width = 32) {
@@ -2042,7 +2050,7 @@ void drawLibrary(uint32_t now) {
   oled.fillTriangle(2, 30, 6, 26, 6, 34, WHITE);
   oled.fillTriangle(125, 30, 121, 26, 121, 34, WHITE);
   drawPageDots(visibleGameRank(menuItem) + (goingOut ? PARTY_COUNT + 1 : 0));
-  drawLibraryFooter("A:PLAY B:SYSTEM");
+  drawLibraryFooter();
 }
 
 void drawDrinkCounter(uint32_t now) {
@@ -2336,7 +2344,7 @@ void render(uint32_t now) {
     drawContinuePrompt(now);
   } else if (screen == SYSTEM_MENU) {
     heading("SYSTEM");
-    const char *items[SYSTEM_ITEM_COUNT] = {"SETTINGS", "HOW TO PLAY", "BUTTON TEST", "WIRELESS", "LIGHTS"};
+    const char *items[SYSTEM_ITEM_COUNT] = {"SETTINGS", "HOW TO PLAY", "BUTTON TEST", "WIRELESS", "TOOLS"};
     for (int i = 0; i < SYSTEM_ITEM_COUNT; ++i) drawRow(13 + i * 9, items[i], systemItem == i);
     centerText(57, "A:OPEN  B:LIBRARY");
   } else if (screen == WIRELESS_LINK) {
@@ -2363,6 +2371,20 @@ void render(uint32_t now) {
       }
       centerText(57, radioError ? "A:RETRY  B:BACK" : "A:RESET  B:BACK");
     }
+  } else if (screen == TOOLS_SCREEN) {
+    heading("TOOLS");
+    for (uint8_t i = 0; i < 2; ++i) drawRow(20 + i * 14, ConsoleTools::Labels[i], ConsoleTools::choice == i);
+    centerText(56, "A:OPEN B:BACK");
+  } else if (screen == ESPLIGHTS_SCREEN) {
+    using namespace EspLightsApp;
+    heading("ESP LIGHTS");
+    const int top = selected > 2 ? selected - 2 : 0;
+    for (int i = top; i < top + 3; ++i) {
+      char label[8];
+      drawRow(15 + (i - top) * 12, Labels[i], i == selected, value(Row(i), label));
+    }
+    centerText(56, radioError ? "A:RETRY B:BACK" : pending ? "SENDING..." :
+      feedback && now - feedbackAt < 1500 ? feedback : "L/R:EDIT A:SEND B:OUT");
   } else if (screen == LIGHT_APP) {
     heading(ConsoleLight::saveFailed ? "SAVE FAILED" : "LIGHTS");
     char brightness[6];

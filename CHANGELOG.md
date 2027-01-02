@@ -2,10 +2,14 @@
 
 ## v5.3.0-beta
 
+- On TFT, Tetris has a dedicated home entry. It still appears in All games, Multiplayer, and in matching Favorites or Recently played entries.
+- Pong joins Arcade and Multiplayer. Host or join a two-console match over ESP-NOW, move with Up/Down, and play first to seven. Hold B to leave a match.
+- Tools contains the console's built-in light controls and the ESP Lights remote. The remote controls receiver A, L, or both on channel 1, with per-zone effects, brightness, and RGB controls.
+
 - Based on v5.2.0. Keeps the existing games and firmware editions, save data layout and wireless protocols.
 - On OLED, compare finished frames and send only the changed columns and pages over 400 kHz I²C. Unchanged frames skip the bus, and a failed write forces a full refresh on the next frame.
 - Moved the screen enum into a header so Arduino-generated function declarations share the same type across builds.
-- TFT uses the existing SPI driver and the active loop keeps its existing input and game timing. The experimental DMA transfer, duplicate game controllers and native module loader are deferred.
+- TFT uses the existing SPI driver and the active loop keeps its existing input and game timing. The experimental DMA transfer, duplicate game controllers and native module loader are deferred. TFT Complete uses a compact font set to fit the same flash partition with SNES.
 - Physical OLED display, sleep and multiplayer tests are pending. Treat this as a beta.
 
 ## v5.2.0

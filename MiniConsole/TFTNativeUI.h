@@ -1,8 +1,15 @@
 #pragma once
-#include <Fonts/FreeSans9pt7b.h>
 #include <Fonts/FreeSansBold9pt7b.h>
+#ifdef MINICONSOLE_SNES
+// Keep SNES and the native apps in the original factory partition.
+constexpr const GFXfont &FreeSans9pt7b = FreeSansBold9pt7b;
+constexpr const GFXfont &FreeSansBold12pt7b = FreeSansBold9pt7b;
+constexpr const GFXfont &FreeSansBold18pt7b = FreeSansBold9pt7b;
+#else
+#include <Fonts/FreeSans9pt7b.h>
 #include <Fonts/FreeSansBold12pt7b.h>
 #include <Fonts/FreeSansBold18pt7b.h>
+#endif
 
 // Native-pixel UI; the arcade playfields deliberately retain their pixel art.
 namespace TFTUI {
@@ -39,7 +46,7 @@ uint16_t gameColor(int id) {
 #ifdef MINICONSOLE_GAME_BOY
     0xA714,
 #endif
-    0x4E7F,0xD64B,0x5F5D,
+    0x4E7F,0xD64B,0x5F5D,0x47BF,
 #ifdef MINICONSOLE_RAIL_GAMES
     0xFD45,0xFAE6,
 #endif
@@ -100,6 +107,10 @@ void icon(int id,int x,int y) {
     c().fillTriangle(x+17,y+33,x+33,y+10,x+49,y+33,0x420C);
     c().fillRoundRect(x+11,y+24,25,12,4,color);
     c().fillCircle(x+16,y+37,4,TEXT); c().fillCircle(x+31,y+37,4,TEXT);
+  } else if (id==PONG) {
+    c().fillRect(x+3,y+9,4,18,color);
+    c().fillRect(x+38,y+23,4,18,TEXT);
+    c().fillCircle(x+24,y+20,3,AMBER);
   } else if (id==SWITCHBACK) {
     c().fillRoundRect(x+7,y+1,30,43,5,0x4A72);
     for(int i=0;i<4;++i)c().drawFastVLine(x+22,y+3+i*11,5,0xCDD9);
@@ -164,6 +175,7 @@ void library(bool party) {
   else if(menuItem==SALVAGE)snprintf(line,sizeof(line),"2-5 PLAYERS / LOCAL OR LINK");
   else if(menuItem==PINE_DIVIDE)snprintf(line,sizeof(line),"5 TRAIL LEGS");
   else if(menuItem==SWITCHBACK)snprintf(line,sizeof(line),"SOLO / 2-5 WIRELESS");
+  else if(menuItem==PONG)snprintf(line,sizeof(line),"FIRST TO 7");
 #ifdef MINICONSOLE_GAME_BOY
   else if(menuItem==GAME_BOY)snprintf(line,sizeof(line),"WI-FI ROM UPLOAD");
 #endif
@@ -219,10 +231,11 @@ void catalog() {
     uint8_t games[GAME_COUNT];
     char value[8];
     snprintf(value, sizeof(value), "%u", list(HomeShelves[i], games));
-    row(49 + i * 23, i == 0 ? "Recently played" : Titles[HomeShelves[i]], value, choice == i);
+    compactRow(43 + i * 16, i == 0 ? "Recently played" : Titles[HomeShelves[i]],
+               HomeShelves[i] == Tetris || HomeShelves[i] == Tools ? ">" : value, choice == i);
   }
   c().fillRect(0, 120, c().width(), 15, BG);
-  small(7, 124, "A: OPEN   R: LINK   B: SYSTEM", TEXT);
+  small(7, 124, "A: OPEN  R: LINK  B: SYS", TEXT);
   small(c().width()-4-int(strlen(FIRMWARE_VERSION))*6, c().height()-11, FIRMWARE_VERSION);
 }
 #include "TFTSystemViews.h"
@@ -248,7 +261,7 @@ void settings() {
     else if(i==musicSettingItem()){label="Music";value=musicEnabled?"On":"Off";}
     else if(i==muteSettingItem()){label="Mute";value=soundMuted?"On":"Off";}
     else if(i==wirelessSettingItem()){label="Wireless";value=">";}
-    else if(i==lightsSettingItem()){label="Lights";value=">";}
+    else if(i==toolsSettingItem()){label="Tools";value=">";}
     else if(i==3&&goingOut){label="Drink goal";value=drinkGoal?goal:"Off";}
     else {label="Appearance";value=UITheme::name(menuTheme.preset);}
     row(44+(i-settingsTop)*22,label,value,settingItem==i);
@@ -386,6 +399,7 @@ void controls() {
   else if (controlsPage==GAME_BOY){lines[0]="D-pad, A and B in games";lines[1]="Hold A+B for game menu";lines[2]="Start and Select in menu";lines[3]="Save & exit to close ROM";}
 #endif
   else if (controlsPage == PINE_DIVIDE){lines[0]="Reach Alder Basin before snow";lines[1]="D-pad selects routes and actions";lines[2]="A: choose    B: pause and save";lines[3]="Hunt, trade and treat travelers";}
+  else if (controlsPage==PONG){lines[0]="Up/Down: move your paddle";lines[1]="First to seven wins";lines[2]="Host: A starts a rematch";lines[3]="Hold B to leave the court";}
   else if (controlsPage == SWITCHBACK){lines[0]="L/R: steer    A: accelerate";lines[1]="Hold B and steer to drift";lines[2]="Up: boost   Down: pause";lines[3]="Solo pause: Up to restart";}
 #ifdef MINICONSOLE_RAIL_GAMES
   else if (controlsPage==FUSE_YARD){lines[0]="D-pad: move   A: charge";lines[1]="Collect rail tokens for B";lines[2]="Freight crosses the middle";lines[3]="Hold B to leave the yard";}
@@ -494,6 +508,85 @@ void party(uint32_t now) {
       snprintf(line,sizeof(line),"Passes: %u",passBomb.passes);center(113,line);footer("A: PASS       LEFT: BACK");}
   }
 }
+void tools() {
+  heading("TOOLS");
+  for (uint8_t i = 0; i < 2; ++i)
+    row(56 + i * 23, ConsoleTools::Labels[i], ">", ConsoleTools::choice == i);
+  footer("A: OPEN   B: BACK");
+}
+
+void espLights(uint32_t now) {
+  using namespace EspLightsApp;
+  heading("ESP LIGHTS");
+#ifdef MINICONSOLE_ESPLIGHTS_ENCRYPTED
+  small(180,10,"SECURE",MUTED);
+#else
+  small(180,10,"CHANNEL 1",MUTED);
+#endif
+  const int top = selected < 4 ? 0 : selected - 3;
+  for (int i = top; i < top + 4; ++i) {
+    char textValue[8];
+    compactRow(44 + (i - top) * 16, Labels[i], value(Row(i), textValue), i == selected);
+  }
+  if (heard && now - heard < 2500) {
+    char status[33];
+    if (telemetry.flags & 2)
+      snprintf(status, sizeof(status), "A: %d C   %u%% RH%s", telemetry.temperature / 100,
+               telemetry.humidity / 100, (telemetry.flags & 4) ? "   Presence" : "");
+    else snprintf(status, sizeof(status), "A: %s", (telemetry.flags & 4) ? "Presence detected" : "Online");
+    small(12,106,status,MUTED);
+  }
+  footer(radioError ? "RADIO ERROR   A: RETRY" : pending ? "SENDING..." :
+         feedback && now - feedbackAt < 1500 ? feedback : "L/R: EDIT  A: SEND  B: BACK");
+}
+
+void pong(uint32_t now) {
+  using namespace PongApp;
+  if (!inRoom) {
+    heading("PONG");
+    row(55,"Host match",nullptr,!joining);
+    row(79,"Join match",nullptr,joining);
+    center(106,radioError?"Radio unavailable":"Two consoles / First to seven",MUTED);
+    footer("A: SELECT  B: BACK");
+    return;
+  }
+  if (room.phase == ConsoleRoom::Lobby || room.phase == ConsoleRoom::Countdown || room.phase == ConsoleRoom::Closed) {
+    heading(room.host?"HOST PONG":"JOIN PONG");
+    if (room.phase == ConsoleRoom::Closed) {
+      center(73,"Room closed",MUTED);
+      footer("B: BACK");
+      return;
+    }
+    row(52,room.seats[0].token?room.seats[0].name:"Looking for host",nullptr,room.local==0);
+    row(78,room.seats[1].token?room.seats[1].name:"Waiting for guest",
+        room.ready&2?"Ready":nullptr,room.local==1);
+    if (room.phase == ConsoleRoom::Countdown) {
+      char count[8];
+      snprintf(count,sizeof(count),"%u",(room.countdown + 9) / 10);
+      center(108,count,ACCENT);
+    }
+    footer(room.host ? (room.canStart()?"A: START  B: LEAVE":"WAITING FOR GUEST  B: LEAVE") :
+           room.local==room.capacity || room.local==ConsoleRoom::NONE ? "SEARCHING...  B: BACK" : "A: READY  B: LEAVE");
+    return;
+  }
+  const int mine = room.host ? 0 : 1;
+  char score[12];
+  snprintf(score,sizeof(score),"%u  :  %u",match.score[mine],match.score[1-mine]);
+  center(18,score,TEXT,&FreeSansBold9pt7b);
+  constexpr int x = 8, y = 24;
+  c().drawRoundRect(x,y,Pong::Width,Pong::Height,4,BORDER);
+  for (int i = 4; i < Pong::Height - 4; i += 7) c().drawFastVLine(120,y+i,3,BORDER);
+  c().fillRoundRect(x+7,y+match.paddle[mine]-Pong::HalfPaddle,4,2*Pong::HalfPaddle,2,ACCENT);
+  c().fillRoundRect(x+Pong::Width-11,y+match.paddle[1-mine]-Pong::HalfPaddle,4,2*Pong::HalfPaddle,2,TEXT);
+  const int bx = match.x / Pong::Scale;
+  c().fillCircle(x+(mine ? Pong::Width-bx : bx),y+match.y/Pong::Scale,2,AMBER);
+  if (room.stalled(now) || room.phase == ConsoleRoom::Finished) {
+    c().fillRoundRect(62,48,116,44,5,PANEL);
+    center(75,room.stalled(now)?"Link paused":match.score[mine]==Pong::MaxScore?"You win":"You lose",TEXT);
+  }
+  footer(room.phase == ConsoleRoom::Finished ? (room.host?"A: REMATCH B: LEAVE":"WAIT FOR HOST  B: LEAVE") :
+         "UP/DOWN: MOVE  HOLD B: LEAVE");
+}
 } // namespace TFTUI
 #ifdef MINICONSOLE_RAIL_GAMES
 #include "FuseYardUI.h"
@@ -508,6 +601,7 @@ bool render(uint32_t now) {
     case SETTINGS:settings();break;case CONTROLS:controls();break;case BUTTON_TEST:buttonTest();break;case CONTINUE_PROMPT:continuePrompt();break;
     case APPEARANCE:appearance();break;case COLOR_EDITOR:colorEditor();break;
     case LIGHT_APP:lights();break;case WIRELESS_LINK:wireless(now);break;
+    case TOOLS_SCREEN:tools();break;case ESPLIGHTS_SCREEN:espLights(now);break;case PONG_SCREEN:pong(now);break;
     case DECORATIVE_SCREEN:decorative();break;
     case CONSOLE_NAME:
       usePalette(UITheme::preset(0)); c().fillScreen(BG); c().setFont(nullptr);

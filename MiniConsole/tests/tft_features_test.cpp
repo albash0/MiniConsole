@@ -1,5 +1,6 @@
 #include "../MiniConsole.ino"
 #include "../TFTButtonQueue.h"
+#include <algorithm>
 #include <cassert>
 #include <cstdio>
 
@@ -30,18 +31,34 @@ static void libraryAndPower() {
   reboot();
   assert(screen == HOME && menuItem == SNAKE);
   assert(TFTLibrary::atHome());
-  tap(UP); // Wrap from Recently played to Arcade.
+  tap(UP); // Tools is last on the home screen.
+  tap(A);
+  assert(screen == TOOLS_SCREEN);
+  tap(B);
+  assert(screen == LIBRARY_CATALOG);
+  tap(DOWN); // Wrap back to Recently played.
+  tap(DOWN);
+  tap(DOWN); // Arcade follows Recently played and Favorites.
   tap(A);
   assert(TFTLibrary::shelf == TFTLibrary::Arcade && menuItem == SNAKE);
   tap(DOWN);
   assert(TFTLibrary::favorite(SNAKE));
-  tap(RIGHT);
+  uint8_t entries[GAME_COUNT];
+  const int arcadeCount = TFTLibrary::list(TFTLibrary::Arcade, entries);
+  assert(std::find(entries, entries + arcadeCount, BLOCKS) == entries + arcadeCount);
+  assert(std::find(entries, entries + arcadeCount, PONG) != entries + arcadeCount);
+  tap(UP);
+  tap(DOWN);
+  tap(A);
+  assert(TFTLibrary::shelf == TFTLibrary::Tetris && menuItem == BLOCKS);
   tap(A);
   assert(screen == BLOCKS_READY);
   changeScreen(HOME);
-  tap(LEFT);
+  tap(UP);
+  tap(UP);
   tap(A);
-  assert(screen == NEW_READY);
+  tap(A);
+  assert(screen == NEW_READY && menuItem == SNAKE);
   reboot();
   assert(menuItem == SNAKE && TFTLibrary::favorite(SNAKE));
   assert(TFTLibrary::atHome());
@@ -51,13 +68,17 @@ static void libraryAndPower() {
   assert(menuItem == SNAKE);
   tap(DOWN);
   assert(TFTLibrary::atHome() && !TFTLibrary::favorite(SNAKE));
-  uint8_t entries[GAME_COUNT];
   assert(TFTLibrary::list(TFTLibrary::Recent, entries) == 2 && entries[0] == SNAKE && entries[1] == BLOCKS);
+  prefs.remove("recentGames2");
+  prefs.putUInt("recentGames", 0xfff10);
+  TFTLibrary::load();
+  TFTLibrary::record(PONG);
+  assert(TFTLibrary::list(TFTLibrary::Recent, entries) == 3 && entries[0] == PONG && entries[2] == BLOCKS);
   const uint16_t enabled = visibleGames;
   visibleGames &= ~(1u << BLOCKS);
-  assert(TFTLibrary::list(TFTLibrary::Recent, entries) == 1);
+  assert(TFTLibrary::list(TFTLibrary::Recent, entries) == 2);
   visibleGames = enabled;
-  assert(TFTLibrary::list(TFTLibrary::Multiplayer, entries) == 5 && entries[4] == FUSE_YARD);
+  assert(TFTLibrary::list(TFTLibrary::Multiplayer, entries) == 6 && entries[4] == PONG && entries[5] == FUSE_YARD);
 
   changeScreen(SETTINGS);
   settingItem = brightnessSettingItem();

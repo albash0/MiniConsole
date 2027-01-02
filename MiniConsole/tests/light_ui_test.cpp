@@ -55,11 +55,13 @@ int main() {
   assert(screen == SETTINGS);
   settingItem = wirelessSettingItem();
   press(DOWN);
-  assert(settingItem == lightsSettingItem());
+  assert(settingItem == toolsSettingItem());
 #else
   press(UP);
-  assert(systemItem==SYSTEM_LIGHTS);
+  assert(systemItem==SYSTEM_TOOLS);
 #endif
+  press(A);
+  assert(screen == TOOLS_SCREEN);
   press(A);
   assert(screen == LIGHT_APP);
   render(clockNow);
@@ -85,8 +87,10 @@ int main() {
   press(RIGHT, true);
   assert(rgbRed == 127 && prefs.getBytesLength(ConsoleLight::KEY) == 0);
   press(B);
+  assert(screen == TOOLS_SCREEN);
+  press(B);
 #ifdef MINICONSOLE_TFT114
-  assert(screen == SETTINGS && settingItem == lightsSettingItem());
+  assert(screen == SETTINGS && settingItem == toolsSettingItem());
 #else
   assert(screen == SYSTEM_MENU);
 #endif
@@ -101,12 +105,25 @@ int main() {
   press(B);
   assert(screen == LIGHT_APP && ConsoleLight::saveFailed);
   press(B);
-#ifdef MINICONSOLE_TFT114
-  assert(screen == SETTINGS);
-#else
-  assert(screen == SYSTEM_MENU);
-#endif
+  assert(screen == TOOLS_SCREEN);
   assert(!ConsoleLight::Settings::unpack(prefs.getUShort(ConsoleLight::KEY, 0xffff)).enabled);
+  press(DOWN);
+  press(A);
+  assert(screen == ESPLIGHTS_SCREEN && BattleRadio::running && BattleRadio::activeProfile.channel == 1);
+  press(RIGHT);
+  assert(EspLightsApp::target == EspLights::ReceiverL && !EspLightsApp::pending);
+  press(DOWN);
+  press(LEFT);
+  assert(EspLightsApp::zone == 2);
+  press(DOWN);
+  press(RIGHT);
+  assert(EspLightsApp::drafts[EspLights::ReceiverL][2].mode == EspLights::Stable);
+  press(A);
+  assert(EspLightsApp::queued.target == EspLights::ReceiverL &&
+         EspLightsApp::queued.zone == 2 && EspLightsApp::queued.mode == EspLights::Stable);
+  press(B);
+  assert(screen == TOOLS_SCREEN && !BattleRadio::running && !EspLightsApp::pending);
+
   prefs.putUShort(ConsoleLight::KEY, 0xffff);
   setup();
   assert(!ConsoleLight::current.enabled && ConsoleLight::current.level == 2 && rgbRed == 0);

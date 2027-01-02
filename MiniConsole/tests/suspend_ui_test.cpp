@@ -99,7 +99,7 @@ int main(int argc, char **argv) {
   reboot();
   assert(screen == HOME && checkpointAvailable);
 #ifdef MINICONSOLE_TFT114
-  press(UP, 6140); // The launcher wraps to Arcade.
+  TFTLibrary::choice = 2; // Arcade on the launcher.
   press(A, 6145);
   assert(TFTLibrary::shelf == TFTLibrary::Arcade && menuItem == SNAKE);
 #endif

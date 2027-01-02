@@ -24,3 +24,5 @@ preview/
 installer/dist/
 
 /release-out/
+
+/MiniConsole/EspLightsPeers.h

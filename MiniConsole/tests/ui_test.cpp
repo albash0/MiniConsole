@@ -41,6 +41,7 @@ int main(int argc, char **argv) {
     dump(GAME_NAMES[i]);
     press(A, 1000);
 #ifdef MINICONSOLE_TFT114
+    if(i==PONG){assert(screen==PONG_SCREEN);dump("pong");press(B,1050);assert(screen==HOME);continue;}
     if(i==SWITCHBACK){assert(screen==RACE_SCREEN);dump("switchback");press(UP,1025);press(B,1050);assert(screen==HOME);continue;}
 #endif
 #ifdef MINICONSOLE_RAIL_GAMES

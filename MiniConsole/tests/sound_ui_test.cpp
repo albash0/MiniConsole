@@ -14,7 +14,7 @@ int main(){
  // The real GPIO path navigates to a scrollable Mute row on each display profile.
  tap(B);tap(A);assert(screen==SETTINGS);settingItem=0;
 #ifdef MINICONSOLE_TFT114
- tap(UP);assert(settingItem==lightsSettingItem());tap(UP);assert(settingItem==wirelessSettingItem());
+ tap(UP);assert(settingItem==toolsSettingItem());tap(UP);assert(settingItem==wirelessSettingItem());
 #endif
  tap(UP);assert(settingItem==muteSettingItem());render(now);
  assert(settingsTop==settingsCount()-4);

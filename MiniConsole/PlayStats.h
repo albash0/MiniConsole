@@ -1,13 +1,12 @@
 #pragma once
 // Stable library IDs keep play history intact when changing firmware editions.
 namespace PlayStats {
-constexpr uint8_t BaseSlots=14, FriendCount=5;
+constexpr uint8_t BaseSlots=14, FriendCount=5, Slots=16, PongSlot=15;
+uint32_t pongSeconds=0;
+bool pongDirty=false;
 #ifdef MINICONSOLE_RAIL_GAMES
-constexpr uint8_t Slots=BaseSlots+1;
 uint32_t relaySeconds=0;
 bool relayDirty=false;
-#else
-constexpr uint8_t Slots=BaseSlots;
 #endif
 struct Record {
   uint32_t seconds[BaseSlots]{}, wins=0, losses=0, draws=0, clears=0;
@@ -19,10 +18,13 @@ struct Record {
 Record data;
 constexpr char KeyName[]="playStats1";
 uint32_t &playtime(uint8_t slot) {
+  if(slot==PongSlot)return pongSeconds;
 #ifdef MINICONSOLE_RAIL_GAMES
   if(slot==BaseSlots)return relaySeconds;
 #endif
-  return data.seconds[slot];
+  if(slot<BaseSlots)return data.seconds[slot];
+  static uint32_t unavailable=0;
+  return unavailable;
 }
 constexpr const char *Goals[]={"Play for an hour","Try 5 games","Win a match","Play with 5","Clear a co-op room","Finish a lap","Reach week 10","Finish the trail"};
 constexpr uint8_t GoalCount=sizeof(Goals)/sizeof(*Goals);
@@ -33,6 +35,8 @@ bool dirty=false,failed=false,scored=false;
 void load(uint32_t now){
   data={};last=Slots;dirty=failed=scored=false;tick=lastWrite=now;
   memset(fraction,0,sizeof(fraction));
+  pongSeconds=storageReady?prefs.getUInt("pongSeconds",0):0;
+  pongDirty=false;
   if(storageReady && prefs.getBytesLength(KeyName)==sizeof(data))prefs.getBytes(KeyName,&data,sizeof(data));
 #ifdef MINICONSOLE_RAIL_GAMES
   relaySeconds=storageReady?prefs.getUInt("relaySeconds",0):0;
@@ -42,21 +46,18 @@ void load(uint32_t now){
   for(auto &peer:data.peers)peer[sizeof(peer)-1]=0;
 }
 void flush(uint32_t now){
-#ifdef MINICONSOLE_RAIL_GAMES
+  if(pongDirty) pongDirty=!storageReady||prefs.putUInt("pongSeconds",pongSeconds)!=sizeof(pongSeconds);
   bool relayFailed=false;
+#ifdef MINICONSOLE_RAIL_GAMES
   if(relayDirty){
     relayFailed=!storageReady||prefs.putUInt("relaySeconds",relaySeconds)!=sizeof(relaySeconds);
     relayDirty=relayFailed;
   }
-  if(!dirty){failed=relayFailed;lastWrite=now;return;}
-#else
-  if(!dirty)return;
 #endif
+  if(!dirty){failed=relayFailed||pongDirty;lastWrite=now;return;}
   failed=!storageReady || prefs.putBytes(KeyName,&data,sizeof(data))!=sizeof(data);
   dirty=failed;lastWrite=now;
-#ifdef MINICONSOLE_RAIL_GAMES
-  failed|=relayFailed;
-#endif
+  failed|=relayFailed||pongDirty;
 }
 void unlock(int bit) {
   if(!(data.badges&(1<<bit))){data.badges|=1<<bit;dirty=true;}
@@ -67,7 +68,7 @@ uint32_t total(){
 #ifdef MINICONSOLE_RAIL_GAMES
   t+=relaySeconds;
 #endif
-  return t;
+  return t+pongSeconds;
 }
 void met(const char *name){
   if(!name[0])return;
@@ -86,6 +87,8 @@ bool soloRace(){
   return screen==RACE_SCREEN && (SwitchbackApp::page==TimeTrial||SwitchbackApp::page==Endurance||SwitchbackApp::page==ChallengeRun);
 }
 bool playing(uint32_t now){
+  if(screen==PONG_SCREEN)return PongApp::inRoom && PongApp::room.phase==ConsoleRoom::Playing &&
+      !PongApp::room.stalled(now) && !PongApp::room.leaving;
   if(screen==PLAYING || screen==NEW_PLAYING)return true;
   if(screen==BLOCKS_PLAYING)return !battleMode||!battle.frozen(now);
 #ifdef MINICONSOLE_GAME_BOY
@@ -117,6 +120,10 @@ void results(){
     finished=true;local=battle.host?0:1;
     if(battle.outcome==BlockBattle::WIN)winners=1<<local;
     if(battle.outcome==BlockBattle::LOSS)winners=1<<(1-local);
+  }else if(screen==PONG_SCREEN && PongApp::inRoom){
+    local=PongApp::room.local;
+    finished=local<2 && PongApp::room.phase==ConsoleRoom::Finished;
+    if(finished)winners=PongApp::match.score[0]==Pong::MaxScore?1:2;
   }else if(screen==RACE_SCREEN && SwitchbackApp::page==SwitchbackApp::Wireless){
     auto &m=SwitchbackApp::match;
     finished=m.room.phase==ConsoleRoom::Finished;local=m.room.local;
@@ -161,6 +168,7 @@ void service(uint32_t now){
     fraction[last]=ms%1000;
     if(ms>=1000){
       playtime(last)+=ms/1000;
+      if(last==PongSlot)pongDirty=true;else
 #ifdef MINICONSOLE_RAIL_GAMES
       if(last==BaseSlots)relayDirty=true;else
 #endif
@@ -171,7 +179,8 @@ void service(uint32_t now){
     }
   }
   if(active!=last && active<Slots){
-    if(active==TFTLibrary::slot(PARTNERS))roster(partners.link);
+    if(active==PongSlot)roster(PongApp::room);
+    else if(active==TFTLibrary::slot(PARTNERS))roster(partners.link);
     else if(menuItem==SALVAGE && SalvageApp::wireless)roster(SalvageApp::network.link);
     else if(menuItem==SWITCHBACK && SwitchbackApp::page==SwitchbackApp::Wireless)roster(SwitchbackApp::match.room);
 #ifdef MINICONSOLE_RAIL_GAMES

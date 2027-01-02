@@ -41,14 +41,14 @@ constexpr uint8_t QUEUE_SIZE = 16;
 constexpr int8_t TX_POWER = 72;  // Quarter-dBm units, subject to the driver's country limit.
 inline portMUX_TYPE mux = portMUX_INITIALIZER_UNLOCKED;
 inline Message queue[QUEUE_SIZE];
-inline uint8_t head = 0, count = 0, receiveLength = 0;
+inline uint8_t head = 0, count = 0, receiveLength = 0, extraReceiveLength = 0;
 inline bool sending = false;
 inline const uint8_t broadcast[6] = {255, 255, 255, 255, 255, 255};
 
 inline void receive(const esp_now_recv_info_t *info, const uint8_t *data, int length) {
   if (!info || !info->src_addr || !data) return;
   portENTER_CRITICAL(&mux);
-  if (running && length == receiveLength) {
+  if (running && length > 0 && (length == receiveLength || length == extraReceiveLength)) {
     if (count == QUEUE_SIZE) { head = (head + 1) % QUEUE_SIZE; --count; }
     Message &message = queue[(head + count) % QUEUE_SIZE];
     memcpy(message.mac, info->src_addr, 6);
@@ -95,9 +95,9 @@ inline void stop() {
   esp_wifi_deinit();
 }
 
-inline bool begin(uint8_t length = BlockBattle::PACKET_SIZE, bool announce = true, Profile profile = gameProfile) {
-  if (!length || length > MAX_PACKET) return false;
-  if (running && receiveLength == length && activeProfile.packed() == profile.packed()) return true;
+inline bool begin(uint8_t length = BlockBattle::PACKET_SIZE, bool announce = true, Profile profile = gameProfile, uint8_t extraLength = 0) {
+  if (!length || length > MAX_PACKET || extraLength > MAX_PACKET) return false;
+  if (running && receiveLength == length && extraReceiveLength == extraLength && activeProfile.packed() == profile.packed()) return true;
   stop();
   esp_err_t err = esp_netif_init();
   if (err != ESP_OK && err != ESP_ERR_INVALID_STATE) return false;
@@ -119,6 +119,7 @@ inline bool begin(uint8_t length = BlockBattle::PACKET_SIZE, bool announce = tru
   }
   portENTER_CRITICAL(&mux);
   receiveLength = length;
+  extraReceiveLength = extraLength;
   activeProfile = profile;
   running = true;
   portEXIT_CRITICAL(&mux);
@@ -164,8 +165,8 @@ inline bool send(const uint8_t *mac, const BlockBattle::Packet &packet) {
   return sendRaw(mac, data, control ? MAX_PACKET : BlockBattle::PACKET_SIZE);
 }
 #else
-inline bool begin(uint8_t length = BlockBattle::PACKET_SIZE, bool = true, Profile profile = gameProfile) {
-  if (!length || length > MAX_PACKET) return false;
+inline bool begin(uint8_t length = BlockBattle::PACKET_SIZE, bool = true, Profile profile = gameProfile, uint8_t extraLength = 0) {
+  if (!length || length > MAX_PACKET || extraLength > MAX_PACKET) return false;
   activeProfile = profile;
   running = true;
   return true;

@@ -1,12 +1,12 @@
 #pragma once
 
 namespace TFTLibrary {
-enum Shelf : uint8_t { All, Favorites, Recent, Arcade, Multiplayer, Emulators, ShelfCount };
-constexpr const char *Titles[] = {"All games", "Favorites", "Recent", "Arcade", "Multiplayer", "Emulators"};
+enum Shelf : uint8_t { All, Favorites, Recent, Arcade, Multiplayer, Emulators, Tetris, Tools, ShelfCount };
+constexpr const char *Titles[] = {"All games", "Favorites", "Recent", "Arcade", "Multiplayer", "Emulators", "Tetris", "Tools"};
 constexpr uint8_t RecentCount = 5;
-constexpr uint8_t EmptySlot = 15;
-constexpr uint32_t EmptyRecent = 0xfffff;
-constexpr Shelf HomeShelves[] = {Recent, Favorites, Arcade};
+constexpr uint8_t EmptySlot = 31;
+constexpr uint32_t EmptyRecent = 0x1ffffff;
+constexpr Shelf HomeShelves[] = {Recent, Favorites, Arcade, Tetris, Tools};
 constexpr uint8_t HomeCount = sizeof(HomeShelves) / sizeof(*HomeShelves);
 Shelf shelf = ShelfCount;
 uint8_t choice = 0;
@@ -21,6 +21,7 @@ uint8_t slot(uint8_t game) {
     case SALVAGE: return 10;
     case PINE_DIVIDE: return 11;
     case SWITCHBACK: return 12;
+    case PONG: return 15;
 #ifdef MINICONSOLE_RAIL_GAMES
     case FUSE_YARD: return 9;
     case REDLINE_RELAY: return 14;
@@ -52,12 +53,13 @@ bool matches(uint8_t game, Shelf filter) {
   switch (filter) {
     case All: return true;
     case Favorites: return favorite(game);
-    case Arcade: return game != PARTNERS && !isEmulator(game);
+    case Arcade: return game != BLOCKS && game != PARTNERS && !isEmulator(game);
+    case Tetris: return game == BLOCKS;
     case Multiplayer:
 #ifdef MINICONSOLE_RAIL_GAMES
       if(game==FUSE_YARD)return true;
 #endif
-      return game == BLOCKS || game == PARTNERS || game == SALVAGE || game == SWITCHBACK;
+      return game == BLOCKS || game == PARTNERS || game == SALVAGE || game == SWITCHBACK || game == PONG;
     case Emulators: return isEmulator(game);
     default: return false;
   }
@@ -72,8 +74,8 @@ uint8_t list(Shelf filter, uint8_t (&games)[GAME_COUNT]) {
   }
   uint16_t seen = 0;
   for (uint8_t i = 0; i < RecentCount; ++i) {
-    const uint8_t id = (played >> (4 * i)) & 15;
-    if (id == EmptySlot || (seen & (1u << id))) continue;
+    const uint8_t id = (played >> (5 * i)) & 31;
+    if (id >= 16 || (seen & (1u << id))) continue;
     for (uint8_t game = 0; game < GAME_COUNT; ++game) {
       if (slot(game) != id || !gameVisible(game)) continue;
       games[count++] = game;
@@ -94,7 +96,15 @@ void load() {
   shelf = ShelfCount;
   choice = 0;
   starred = storageReady ? prefs.getUShort("favorites", 0) : 0;
-  played = storageReady ? prefs.getUInt("recentGames", EmptyRecent) : EmptyRecent;
+  played = storageReady ? prefs.getUInt("recentGames2", UINT32_MAX) : EmptyRecent;
+  if (played == UINT32_MAX) {
+    const uint32_t old = prefs.getUInt("recentGames", 0xfffff);
+    played = EmptyRecent;
+    for (uint8_t i = 0; i < RecentCount; ++i) {
+      const uint8_t id = (old >> (4 * i)) & 15;
+      if (id < 15) played = (played & ~(31u << (5 * i))) | (uint32_t(id) << (5 * i));
+    }
+  }
   saveFailed = false;
   uint8_t games[GAME_COUNT];
   if (list(Recent, games)) menuItem = games[0];
@@ -102,20 +112,20 @@ void load() {
 
 void record(uint8_t game) {
   const uint8_t id = slot(game);
-  if ((played & 15) == id) return;
+  if ((played & 31) == id) return;
   uint32_t updated = EmptyRecent;
-  updated = (updated & ~15u) | id;
+  updated = (updated & ~31u) | id;
   uint16_t seen = 1u << id;
   uint8_t filled = 1;
   for (uint8_t i = 0; i < RecentCount && filled < RecentCount; ++i) {
-    const uint8_t previous = (played >> (4 * i)) & 15;
-    if (previous == EmptySlot || (seen & (1u << previous))) continue;
-    updated = (updated & ~(15u << (4 * filled))) | (uint32_t(previous) << (4 * filled));
+    const uint8_t previous = (played >> (5 * i)) & 31;
+    if (previous >= 16 || (seen & (1u << previous))) continue;
+    updated = (updated & ~(31u << (5 * filled))) | (uint32_t(previous) << (5 * filled));
     seen |= 1u << previous;
     ++filled;
   }
   played = updated;
-  saveFailed = !storageReady || prefs.putUInt("recentGames", played) != sizeof(played);
+  saveFailed = !storageReady || prefs.putUInt("recentGames2", played) != sizeof(played);
 }
 
 void open();
@@ -157,6 +167,7 @@ void catalog(uint32_t now) {
   menuAPending = false;
   uint8_t games[GAME_COUNT];
   const Shelf selectedShelf = HomeShelves[choice];
+  if (selectedShelf == Tools) { ConsoleTools::open(LIBRARY_CATALOG); return; }
   const uint8_t count = list(selectedShelf, games);
   if (!count) { playSound(Sound::Error, now); return; }
   menuItem = games[0];
