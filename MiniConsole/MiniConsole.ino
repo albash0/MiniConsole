@@ -76,11 +76,11 @@ enum SystemItem : uint8_t {
 #endif
   SYSTEM_CONTROLS, SYSTEM_BUTTON_TEST,
 #ifdef MINICONSOLE_TFT114
-  SYSTEM_SLEEP,
+  SYSTEM_SLEEP, SYSTEM_TETRIS,
 #else
-  SYSTEM_WIRELESS, SYSTEM_TOOLS,
+  SYSTEM_WIRELESS,
 #endif
-  SYSTEM_ITEM_COUNT
+  SYSTEM_TOOLS, SYSTEM_ITEM_COUNT
 };
 enum Key : uint8_t { A, B, UP, RIGHT, LEFT, DOWN, KEY_COUNT };
 #ifdef MINICONSOLE_TFT114
@@ -1400,9 +1400,9 @@ void handleInput(uint32_t now) {
         case SYSTEM_SETTINGS: changeScreen(SETTINGS); break;
         case SYSTEM_CONTROLS: controlsPage = menuItem; changeScreen(CONTROLS); break;
         case SYSTEM_BUTTON_TEST: changeScreen(BUTTON_TEST); testEnteredAt = now; break;
+        case SYSTEM_TOOLS: ConsoleTools::open(SYSTEM_MENU); break;
 #ifndef MINICONSOLE_TFT114
         case SYSTEM_WIRELESS: WirelessApp::open(); break;
-        case SYSTEM_TOOLS: ConsoleTools::open(SYSTEM_MENU); break;
 #endif
 #ifdef MINICONSOLE_TFT114
         case SYSTEM_HUB: TogetherApp::open();break;
@@ -1410,6 +1410,13 @@ void handleInput(uint32_t now) {
         case SYSTEM_STATS: PlayStats::page=PlayStats::focus=0;changeScreen(STATISTICS);break;
         case SYSTEM_LIBRARY: TFTLibrary::shelf = TFTLibrary::All;changeScreen(HOME);break;
         case SYSTEM_SLEEP: AutoSleepApp::requestSleep(); break;
+        case SYSTEM_TETRIS:
+          if (!gameVisible(BLOCKS)) { playSound(Sound::Error, now); break; }
+          menuItem = BLOCKS;
+          TFTLibrary::shelf = TFTLibrary::All;
+          TFTLibrary::record(BLOCKS);
+          changeScreen(BLOCKS_READY);
+          break;
 #endif
       }
     }

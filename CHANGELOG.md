@@ -2,9 +2,9 @@
 
 ## v5.3.0-beta
 
-- On TFT, Tetris has a dedicated home entry. It still appears in All games, Multiplayer, and in matching Favorites or Recently played entries.
+- TFT Home uses the v5.2 library layout with Recently played, Favorites, and Arcade. Tetris has a shortcut in System and also appears in All games and Multiplayer.
 - Pong joins Arcade and Multiplayer. Host or join a two-console match over ESP-NOW, move with Up/Down, and play first to seven. Hold B to leave a match.
-- Tools contains the console's built-in light controls and the ESP Lights remote. The remote controls receiver A, L, or both on channel 1, with per-zone effects, brightness, and RGB controls.
+- System opens Tools, which contains the console's built-in light controls and the ESP Lights remote. The remote controls receiver A, L, or both on channel 1, with per-zone effects, brightness, and RGB controls.
 
 - Based on v5.2.0. Keeps the existing games and firmware editions, save data layout and wireless protocols.
 - On OLED, compare finished frames and send only the changed columns and pages over 400 kHz I²C. Unchanged frames skip the bus, and a failed write forces a full refresh on the next frame.

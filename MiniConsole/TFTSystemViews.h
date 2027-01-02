@@ -12,10 +12,13 @@ void listPosition(int index,int count){
 void systemMenu(){
   heading(AutoSleepApp::manualFailed?"SLEEP FAILED":"SYSTEM");
   const char *items[SYSTEM_ITEM_COUNT]={"Settings","Play Together","Saved games","Statistics","All games",
-    "How to play","Button test","Sleep now"};
+    "How to play","Button test","Sleep now","Tetris","Tools"};
   listPosition(systemItem,SYSTEM_ITEM_COUNT);
   const int start=scrollStart(systemItem,SYSTEM_ITEM_COUNT);
-  for(int i=start;i<start+5;++i)compactRow(43+(i-start)*18,items[i],systemItem==i?">":nullptr,systemItem==i);
+  for(int i=start;i<start+5;++i) {
+    const char *hint = i == SYSTEM_TETRIS && !gameVisible(BLOCKS) ? "Hidden" : systemItem == i ? ">" : nullptr;
+    compactRow(43+(i-start)*18,items[i],hint,systemItem==i);
+  }
   footer(AutoSleepApp::manualPending?"RELEASE A TO SLEEP":"A: OPEN        B: LIBRARY");
 }
 bool quick(){

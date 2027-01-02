@@ -231,8 +231,7 @@ void catalog() {
     uint8_t games[GAME_COUNT];
     char value[8];
     snprintf(value, sizeof(value), "%u", list(HomeShelves[i], games));
-    compactRow(43 + i * 16, i == 0 ? "Recently played" : Titles[HomeShelves[i]],
-               HomeShelves[i] == Tetris || HomeShelves[i] == Tools ? ">" : value, choice == i);
+    row(49 + i * 23, i == 0 ? "Recently played" : Titles[HomeShelves[i]], value, choice == i);
   }
   c().fillRect(0, 120, c().width(), 15, BG);
   small(7, 124, "A: OPEN  R: LINK  B: SYS", TEXT);

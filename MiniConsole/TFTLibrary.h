@@ -1,12 +1,12 @@
 #pragma once
 
 namespace TFTLibrary {
-enum Shelf : uint8_t { All, Favorites, Recent, Arcade, Multiplayer, Emulators, Tetris, Tools, ShelfCount };
-constexpr const char *Titles[] = {"All games", "Favorites", "Recent", "Arcade", "Multiplayer", "Emulators", "Tetris", "Tools"};
+enum Shelf : uint8_t { All, Favorites, Recent, Arcade, Multiplayer, Emulators, ShelfCount };
+constexpr const char *Titles[] = {"All games", "Favorites", "Recent", "Arcade", "Multiplayer", "Emulators"};
 constexpr uint8_t RecentCount = 5;
 constexpr uint8_t EmptySlot = 31;
 constexpr uint32_t EmptyRecent = 0x1ffffff;
-constexpr Shelf HomeShelves[] = {Recent, Favorites, Arcade, Tetris, Tools};
+constexpr Shelf HomeShelves[] = {Recent, Favorites, Arcade};
 constexpr uint8_t HomeCount = sizeof(HomeShelves) / sizeof(*HomeShelves);
 Shelf shelf = ShelfCount;
 uint8_t choice = 0;
@@ -54,7 +54,6 @@ bool matches(uint8_t game, Shelf filter) {
     case All: return true;
     case Favorites: return favorite(game);
     case Arcade: return game != BLOCKS && game != PARTNERS && !isEmulator(game);
-    case Tetris: return game == BLOCKS;
     case Multiplayer:
 #ifdef MINICONSOLE_RAIL_GAMES
       if(game==FUSE_YARD)return true;
@@ -167,7 +166,6 @@ void catalog(uint32_t now) {
   menuAPending = false;
   uint8_t games[GAME_COUNT];
   const Shelf selectedShelf = HomeShelves[choice];
-  if (selectedShelf == Tools) { ConsoleTools::open(LIBRARY_CATALOG); return; }
   const uint8_t count = list(selectedShelf, games);
   if (!count) { playSound(Sound::Error, now); return; }
   menuItem = games[0];

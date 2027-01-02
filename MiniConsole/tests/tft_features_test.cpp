@@ -31,14 +31,20 @@ static void libraryAndPower() {
   reboot();
   assert(screen == HOME && menuItem == SNAKE);
   assert(TFTLibrary::atHome());
-  tap(UP); // Tools is last on the home screen.
+  static_assert(TFTLibrary::HomeCount == 3);
+  assert(TFTLibrary::HomeShelves[0] == TFTLibrary::Recent &&
+         TFTLibrary::HomeShelves[1] == TFTLibrary::Favorites &&
+         TFTLibrary::HomeShelves[2] == TFTLibrary::Arcade);
+  tap(B);
+  assert(screen == SYSTEM_MENU);
+  systemItem = SYSTEM_TOOLS;
   tap(A);
   assert(screen == TOOLS_SCREEN);
   tap(B);
-  assert(screen == LIBRARY_CATALOG);
-  tap(DOWN); // Wrap back to Recently played.
-  tap(DOWN);
-  tap(DOWN); // Arcade follows Recently played and Favorites.
+  assert(screen == SYSTEM_MENU && systemItem == SYSTEM_TOOLS);
+  tap(B);
+  assert(screen == HOME && TFTLibrary::atHome());
+  tap(UP); // Recently played wraps to Arcade, as in v5.2.
   tap(A);
   assert(TFTLibrary::shelf == TFTLibrary::Arcade && menuItem == SNAKE);
   tap(DOWN);
@@ -47,15 +53,16 @@ static void libraryAndPower() {
   const int arcadeCount = TFTLibrary::list(TFTLibrary::Arcade, entries);
   assert(std::find(entries, entries + arcadeCount, BLOCKS) == entries + arcadeCount);
   assert(std::find(entries, entries + arcadeCount, PONG) != entries + arcadeCount);
-  tap(UP);
-  tap(DOWN);
+  const int allCount = TFTLibrary::list(TFTLibrary::All, entries);
+  assert(std::find(entries, entries + allCount, BLOCKS) != entries + allCount);
+  tap(B);
+  assert(screen == SYSTEM_MENU);
+  systemItem = SYSTEM_TETRIS;
   tap(A);
-  assert(TFTLibrary::shelf == TFTLibrary::Tetris && menuItem == BLOCKS);
-  tap(A);
-  assert(screen == BLOCKS_READY);
-  changeScreen(HOME);
+  assert(screen == BLOCKS_READY && TFTLibrary::shelf == TFTLibrary::All && menuItem == BLOCKS);
+  tap(B);
   tap(UP);
-  tap(UP);
+  assert(screen == LIBRARY_CATALOG && TFTLibrary::choice == 2);
   tap(A);
   tap(A);
   assert(screen == NEW_READY && menuItem == SNAKE);
