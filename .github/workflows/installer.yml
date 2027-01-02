@@ -24,7 +24,7 @@ jobs:
           node-version: "22"
       - name: Package the v5.2.0 builds and check the installer
         run: |
-          python3 tools/build_installer.py --from-builds --build-root installer/firmware/v5.2.0 --boot-app installer/firmware/common/boot_app0.bin
+          python3 tools/build_installer.py --from-builds --version v5.2.0 --build-root installer/firmware/v5.2.0 --boot-app installer/firmware/common/boot_app0.bin
           node --test installer/tests.mjs
       - uses: actions/upload-pages-artifact@v4
         with:

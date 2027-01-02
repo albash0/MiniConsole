@@ -11,8 +11,8 @@ IMAGE_VERSION = re.compile(r'FIRMWARE_VERSION\[\] = "([^"]+)"')
 
 
 def package(version):
-    if not re.fullmatch(r"v\d+\.\d+\.\d+", version):
-        raise SystemExit("Expected a firmware tag like v5.1.0")
+    if not re.fullmatch(r"v\d+\.\d+\.\d+(?:-beta)?", version):
+        raise SystemExit("Expected a firmware tag like v5.2.0 or v5.3.0-beta")
     sketch = (ROOT / "MiniConsole/MiniConsole.ino").read_text()
     match = IMAGE_VERSION.search(sketch)
     if not match or match[1] != version:

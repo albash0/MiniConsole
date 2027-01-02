@@ -14,7 +14,9 @@ export const incompatibleGames = selected => selected.includes("snes") && newArc
 const tftOnly = new Set(["game-boy", "snes", "switchback-sprint", ...newArcadeGames]);
 function versionAtLeast(version, minimum) {
   if (!version) return true;
-  const actual = version.slice(1).split(".").map(Number);
+  const match = /^v(\d+)[.](\d+)(?:[.](\d+))?(?:-beta)?$/.exec(version);
+  if (!match) return false;
+  const actual = [Number(match[1]), Number(match[2]), Number(match[3] ?? 0)];
   for (let i = 0; i < minimum.length; i++) {
     const digit = actual[i] ?? 0;
     if (digit !== minimum[i]) return digit > minimum[i];

@@ -23,9 +23,13 @@ jobs:
           python3 tools/build_installer.py --from-builds --build-root "installer/firmware/$RELEASE_VERSION" --boot-app installer/firmware/common/boot_app0.bin
       - name: Publish tagged GitHub release
         run: |
+          release_flags=()
+          if [[ "$RELEASE_VERSION" == *-beta ]]; then
+            release_flags+=(--prerelease --latest=false)
+          fi
           if gh release view "$RELEASE_VERSION" >/dev/null 2>&1; then
-            gh release edit "$RELEASE_VERSION" --notes-file release-out/notes.md
+            gh release edit "$RELEASE_VERSION" --notes-file release-out/notes.md "${release_flags[@]}"
             gh release upload "$RELEASE_VERSION" release-out/*.zip release-out/SHA256SUMS --clobber
           else
-            gh release create "$RELEASE_VERSION" release-out/*.zip release-out/SHA256SUMS --verify-tag --title "MiniConsole $RELEASE_VERSION" --notes-file release-out/notes.md
+            gh release create "$RELEASE_VERSION" release-out/*.zip release-out/SHA256SUMS --verify-tag "${release_flags[@]}" --title "MiniConsole $RELEASE_VERSION" --notes-file release-out/notes.md
           fi

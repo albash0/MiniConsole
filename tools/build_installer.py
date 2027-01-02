@@ -46,7 +46,7 @@ def install_file(source, dest):
     shutil.copyfile(source, dest)
     return dest
 
-def package(builds, archives, output, boot_app):
+def package(builds, archives, output, boot_app, version=None):
     output.mkdir(parents=True, exist_ok=True)
     for name in ("index.html", "style.css", "app.mjs", "image.mjs", "flash.mjs", "presets.mjs", "presets.json"):
         install_file(SOURCE / name, output / name)
@@ -58,7 +58,9 @@ def package(builds, archives, output, boot_app):
     common = output / "firmware/common"
     table = install_file(builds / "tft-full" / "MiniConsole.ino.partitions.bin", common / "partitions.bin")
     ota = install_file(boot_app, common / "boot_app0.bin")
-    version = re.search(r'FIRMWARE_VERSION\[\] = "([^"]+)"', (ROOT / "MiniConsole/MiniConsole.ino").read_text()).group(1)
+    if version is None:
+        sketch = (ROOT / "MiniConsole/MiniConsole.ino").read_text()
+        version = re.search(r'FIRMWARE_VERSION\[\] = "([^"]+)"', sketch).group(1)
     if not re.search(r"^## " + re.escape(version) + r"\s*$", (ROOT / "CHANGELOG.md").read_text(), re.MULTILINE):
         raise SystemExit(f"Missing release notes for {version} in CHANGELOG.md")
 
@@ -110,7 +112,10 @@ def main():
     parser.add_argument("--archive-root", type=Path, default=SOURCE / "firmware")
     parser.add_argument("--from-builds", action="store_true", help="package existing builds instead of compiling")
     parser.add_argument("--boot-app", type=Path, default=arduino_data() / "packages/esp32/hardware/esp32/3.3.8/tools/partitions/boot_app0.bin")
+    parser.add_argument("--version", help="select a prebuilt firmware version when using --from-builds")
     args = parser.parse_args()
+    if args.version and not args.from_builds:
+        parser.error("--version requires --from-builds")
     if not args.from_builds:
         for slug, _, screen, gb in BUNDLES:
             edition = {"tft-full": "complete", "tft-arcade": "arcade"}.get(slug, "standard")
@@ -118,7 +123,7 @@ def main():
             subprocess.run([sys.executable, str(ROOT / "MiniConsole/tools/build_doom.py"),
                             "--display", screen, "--build-dir", str(args.build_root / slug), *flags],
                            cwd=ROOT, check=True)
-    package(args.build_root, args.archive_root, args.output, args.boot_app)
+    package(args.build_root, args.archive_root, args.output, args.boot_app, args.version)
     print(args.output.resolve())
 
 if __name__ == "__main__":

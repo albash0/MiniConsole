@@ -30,8 +30,12 @@
 #endif
 #endif
 #else
-#include <Adafruit_SSD1306.h>
+#include "ConsoleOLED.h"
 #endif
+#if defined(MINICONSOLE_TFT114) && !defined(MINICONSOLE_SNES)
+#define MINICONSOLE_RAIL_GAMES
+#endif
+#include "Screen.h"
 #include <Preferences.h>
 #include <esp_system.h>
 #include "SnakeGame.h"
@@ -64,7 +68,7 @@ constexpr int OLED_SDA = 9, OLED_SCL = 8;
 #else
 #define GAME_LOG(...) Serial.printf(__VA_ARGS__)
 #endif
-constexpr char FIRMWARE_VERSION[] = "v5.2.0";
+constexpr char FIRMWARE_VERSION[] = "v5.3.0-beta";
 enum SystemItem : uint8_t {
   SYSTEM_SETTINGS,
 #ifdef MINICONSOLE_TFT114
@@ -95,7 +99,7 @@ bool wakeButtonsPending = false;
 ConsoleTFT114 oled;
 #else
 // Use 400 kHz throughout. Full-frame transfers take about 24 ms over I2C.
-Adafruit_SSD1306 oled(128, 64, &Wire, -1, 400000, 400000);
+ConsoleOLED oled(Wire);
 #endif
 Preferences prefs;
 SnakeGame game;
@@ -108,9 +112,6 @@ PineDivide::Journey pine;
 uint8_t pineChoice = 0;
 bool pineUnavailable = false;
 uint32_t pineHuntAt = 0;
-#if defined(MINICONSOLE_TFT114) && !defined(MINICONSOLE_SNES)
-#define MINICONSOLE_RAIL_GAMES
-#endif
 enum GameId : uint8_t { SNAKE, BLOCKS, BREAKOUT, INVADERS, SOKOBAN, DOOM, MOTORWAYS, PARTNERS,
 #ifdef MINICONSOLE_GAME_BOY
   GAME_BOY,
@@ -162,26 +163,6 @@ constexpr const char *GAME_GENRES[] = {"ARCADE", "PUZZLE", "ARCADE", "SHOOTER", 
 #ifdef MINICONSOLE_RAIL_GAMES
   , "ARENA SURVIVAL", "MOMENTUM PLATFORMER"
 #endif
-};
-enum Screen : uint8_t {
-  HOME, SETTINGS, CONTROLS, BUTTON_TEST, PLAYING, PAUSED, GAME_OVER,
-  BLOCKS_READY, BLOCKS_PLAYING, BLOCKS_PAUSED, BLOCKS_OVER,
-  SYSTEM_MENU, NEW_READY, NEW_PLAYING, NEW_PAUSED, NEW_OVER, CONTINUE_PROMPT, DOOM_RUNNING,
-  DRINK_COUNTER, PARTY_LIBRARY, PARTY_PLAYING, APPEARANCE, COLOR_EDITOR, BATTLE_LOBBY, PARTNERS_ROOM
-#ifdef MINICONSOLE_GAME_BOY
-  , GB_MENU, GB_UPLOAD, GB_PLAY, GB_PAUSE
-#endif
-#ifdef MINICONSOLE_SNES
-  , SNES_MENU, SNES_UPLOAD, SNES_PLAY, SNES_PAUSE
-#endif
-  , CONSOLE_NAME, LIGHT_APP, SALVAGE_SCREEN, DECORATIVE_SCREEN
-#ifdef MINICONSOLE_TFT114
-  , RACE_SCREEN, LIBRARY_CATALOG, GROUP_SCREEN, SAVE_BROWSER, STATISTICS
-#endif
-#ifdef MINICONSOLE_RAIL_GAMES
-  , FUSE_SCREEN, REDLINE_SCREEN
-#endif
-  , WIRELESS_LINK
 };
 Screen screen = HOME;
 uint8_t menuItem = 0, settingItem = 0, speed = 1, controlsPage = 0;
@@ -2535,7 +2516,7 @@ bool initializeDisplay() {
     return false;
   }
   // Keep the explicitly assigned I2C pins; do not restart Wire on default pins.
-  if (!oled.begin(SSD1306_SWITCHCAPVCC, address, false, false)) return false;
+  if (!oled.begin(address)) return false;
   oled.setTextWrap(false);
   oled.setRotation(((portraitScreen() ? 3 : 0) + (flipped ? 2 : 0)) & 3);
   Serial.printf("SSD1306 128x64 ready at 0x%02X; SDA=9 SCL=8\n", address);

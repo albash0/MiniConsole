@@ -1,5 +1,13 @@
 # MiniConsole firmware releases
 
+## v5.3.0-beta
+
+- Based on v5.2.0. Keeps the existing games and firmware editions, save data layout and wireless protocols.
+- On OLED, compare finished frames and send only the changed columns and pages over 400 kHz I²C. Unchanged frames skip the bus, and a failed write forces a full refresh on the next frame.
+- Moved the screen enum into a header so Arduino-generated function declarations share the same type across builds.
+- TFT uses the existing SPI driver and the active loop keeps its existing input and game timing. The experimental DMA transfer, duplicate game controllers and native module loader are deferred.
+- Physical OLED display, sleep and multiplayer tests are pending. Treat this as a beta.
+
 ## v5.2.0
 
 - Fuse Yard adds five-round arena matches with breakable crates, upgrade pickups, rolling charges, and freight crossings. Face two CPUs in solo play or host 2–5 consoles over ESP-NOW. The host can start a rematch from the results screen.
