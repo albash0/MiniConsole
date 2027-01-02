@@ -1,16 +1,13 @@
 # MiniConsole firmware releases
 
-## v5.3.0-beta
+## v5.3.0
 
-- TFT Home uses the v5.2 library layout with Recently played, Favorites, and Arcade. Tetris has a shortcut in System and also appears in All games and Multiplayer.
-- Pong joins Arcade and Multiplayer. Host or join a two-console match over ESP-NOW, move with Up/Down, and play first to seven. Hold B to leave a match.
-- System opens Tools, which contains the console's built-in light controls and the ESP Lights remote. The remote controls receiver A, L, or both on channel 1, with per-zone effects, brightness, and RGB controls.
-
-- Based on v5.2.0. Keeps the existing games and firmware editions, save data layout and wireless protocols.
-- On OLED, compare finished frames and send only the changed columns and pages over 400 kHz I²C. Unchanged frames skip the bus, and a failed write forces a full refresh on the next frame.
-- Moved the screen enum into a header so Arduino-generated function declarations share the same type across builds.
-- TFT uses the existing SPI driver and the active loop keeps its existing input and game timing. The experimental DMA transfer, duplicate game controllers and native module loader are deferred. TFT Complete uses a compact font set to fit the same flash partition with SNES.
-- Physical OLED display, sleep and multiplayer tests are pending. Treat this as a beta.
+- TFT Home keeps the library layout from v5.2 with Recently played, Favorites, and Arcade. Tetris has a shortcut in System and appears in All games and Multiplayer.
+- Pong joins Arcade and Multiplayer in every TFT edition. Host or join a two-console match over ESP-NOW, move with Up/Down, and play first to seven. Hold B to leave a match.
+- Open System → Tools for the console's built-in lights and the ESP Lights remote. Send settings to receiver A, L, or both on channel 1. The remote supports zone, effect, brightness, and RGB controls.
+- OLED sends the changed region at 400 kHz I²C and skips identical frames. An I²C error schedules a full refresh on the next frame.
+- Firmware updates keep the existing flash layout. TFT Complete uses a compact font set to fit SNES. v5.2.0 remains available from the installer's version menu.
+- The TFT beta ran on the original handheld. Automated tests cover Pong's score and room flow, ESP Lights packets, save compatibility, and installer updates. Two-console Pong and physical ESP Lights receiver testing are pending.
 
 ## v5.2.0
 

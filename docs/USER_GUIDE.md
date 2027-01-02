@@ -13,6 +13,12 @@ Open **Pocket Partners** and use Up/Down to highlight **Role**, **Room**, or **P
 
 The campaign has **32 rooms** across four worlds. Cleared rooms unlock for replay and progress is saved on the console. A brief link stall pauses shared gameplay. If **LINK LOST** appears, return to the library and host or join again.
 
+### Two-console Pong
+
+Open **Arcade → Pong** on both TFT consoles. Choose **Host match** on one console and **Join match** on the other. The guest presses A to ready up, and the host presses A to start.
+
+Move with Up/Down. The first to seven wins. After the match, the host can press A to open the rematch lobby. Hold B to leave during play. Use the same wireless settings on both consoles.
+
 ### Two-console Block Battle
 
 On the Tetris title screen, press **A** to open Block Battle (Up still starts solo).
@@ -80,7 +86,7 @@ Buttons connect their GPIO to GND and use internal pull-ups. OLED power is
 
 ## Controls
 
-- TFT home shows Recently played, Favorites, and Arcade alongside the other installed entries. Open **System → All games** to browse the full library. Use A to open a selection and B to open System.
+- TFT Home shows Recently played, Favorites, and Arcade. Press B for **System**, then choose **All games**, **Tetris**, or **Tools**. Tools includes the [ESP Lights remote](../MiniConsole/README.md#esp-lights-remote) and the console's built-in light controls.
 - System: Up/Down selects Settings, How to Play or Button Test; A opens; B returns to the library.
 - Snake: D-pad steers. A or B pauses.
 - Tetris: turn the console 90° clockwise, placing the D-pad below the

@@ -17,15 +17,17 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      STABLE_FIRMWARE: v5.3.0
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Package the v5.2.0 builds and check the installer
+      - name: Package the stable builds and check the installer
         run: |
-          python3 tools/build_installer.py --from-builds --version v5.2.0 --build-root installer/firmware/v5.2.0 --boot-app installer/firmware/common/boot_app0.bin
-          node --test installer/tests.mjs
+          python3 tools/build_installer.py --from-builds --version "$STABLE_FIRMWARE" --build-root "installer/firmware/$STABLE_FIRMWARE" --boot-app installer/firmware/common/boot_app0.bin
+          MINICONSOLE_TEST_VERSION="$STABLE_FIRMWARE" node --test installer/tests.mjs
       - uses: actions/upload-pages-artifact@v4
         with:
           path: installer/dist

@@ -2,7 +2,7 @@
 
 [**Project history — prototypes, games, firmware, and PCB revisions**](docs/PROJECT-HISTORY.md)
 
-MiniConsole is an ESP32-S3 handheld with an OLED or color TFT display, custom carrier boards, printable cases, and local wireless games. **Latest firmware · [v5.2.0](CHANGELOG.md#v520)**
+MiniConsole is an ESP32-S3 handheld with an OLED or color TFT display, custom carrier boards, printable cases, and local wireless games. **Latest firmware · [v5.3.0](CHANGELOG.md#v530)**
 
 | Start here | Where to go |
 | --- | --- |

@@ -5,7 +5,7 @@ import { bundleFor, cleanPreset, encodePresets, readPresets, supportedGames, sup
 import { bytesToHex, personalizeImage, PRESET_MARKER, sha256 } from "./image.mjs";
 import { planFlash } from "./flash.mjs";
 
-const expectedVersion = process.env.MINICONSOLE_TEST_VERSION ?? "v5.2.0";
+const expectedVersion = process.env.MINICONSOLE_TEST_VERSION ?? "v5.3.0";
 const dist = new URL("./dist/", import.meta.url);
 const catalog = JSON.parse(await readFile(new URL("firmware/catalog.json", dist), "utf8"));
 const table = await readFile(new URL(catalog.partitions.path, dist));
@@ -108,7 +108,7 @@ test("Switchback Sprint is selectable on TFT only", async () => {
 
 test("archived versions prepare the selected TFT or OLED image for update and first install", async () => {
   const archivedVersions = ["v5.1.0", "v5.0.0", "v4.9.4", "v4.9.3", "v4.8.8", "v4.8.2", "v4.8", "v4.7.2", "v4.7.1", "v4.7"];
-  if (expectedVersion === "v5.3.0-beta") archivedVersions.unshift("v5.2.0");
+  if (expectedVersion === "v5.3.0" || expectedVersion === "v5.3.0-beta") archivedVersions.unshift("v5.2.0");
   assert.deepEqual(Object.keys(catalog.archives), archivedVersions);
   const load = (ref) => readFile(new URL(ref.path, dist)).then((bytes) => new Uint8Array(bytes));
   for (const [version, builds] of Object.entries(catalog.archives)) {

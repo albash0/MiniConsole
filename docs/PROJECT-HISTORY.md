@@ -1,6 +1,6 @@
 # MiniConsole project history
 
-MiniConsole began as an ESP32-S3 SuperMini, a 0.96-inch OLED, and six pushbuttons on protoboard. It grew into a color handheld with custom PCBs and cases, ESP-NOW multiplayer, emulators, and a browser installer. The latest retained release is v5.2.0, and the latest carrier design is P7 R10.
+MiniConsole began as an ESP32-S3 SuperMini, a 0.96-inch OLED, and six pushbuttons on protoboard. It grew into a color handheld with custom PCBs and cases, ESP-NOW multiplayer, emulators, and a browser installer. The latest release is v5.3.0, and the latest carrier design is P7 R10.
 
 A project by [albash0](https://github.com/albash0), combining embedded firmware, game design, electronics, and enclosure development. This page follows the development decisions and the files they produced.
 
@@ -79,7 +79,7 @@ By v4.9.3, the retained release notes describe distinct time-trial tracks, four 
 
 The browser installer made it possible to choose games and saved presets, set options, and flash over USB. Custom presets can be exported and imported as JSON, and earlier published versions remain selectable. The installer chooses Arcade, Standard, or Complete to fit the requested TFT features. Game selections control the available library entries. [Installer and preset guide](../installer/README.md) · [Open the installer](https://albash0.github.io/MiniConsole/)
 
-The published firmware archive retains v4.7, v4.7.1, v4.7.2, v4.8, v4.8.2, v4.8.8, v4.9.3, v4.9.4, v5.0.0, v5.1.0, and v5.2.0. Among the documented smaller updates, v4.7.1 added the Evergreen menu palette, v4.7.2 repaired card-game button responsiveness, and v4.9.4 added configurable deep sleep. [Archived builds](../installer/firmware/) · [Evergreen and input-fix notes](../MiniConsole/README.md#evergreen-menu-theme-v471)
+The published firmware archive retains v4.7, v4.7.1, v4.7.2, v4.8, v4.8.2, v4.8.8, v4.9.3, v4.9.4, v5.0.0, v5.1.0, v5.2.0, and v5.3.0. Among the documented smaller updates, v4.7.1 added the Evergreen menu palette, v4.7.2 repaired card-game button responsiveness, and v4.9.4 added configurable deep sleep. [Archived builds](../installer/firmware/) · [Evergreen and input-fix notes](../MiniConsole/README.md#evergreen-menu-theme-v471)
 
 ### v5.0.0 and v5.1.0
 
@@ -92,6 +92,10 @@ v5.1.0 reorganized the TFT home around Recently played, Favorites, and Arcade, w
 The v5.2.0 publication on December 27 added two original TFT games. Fuse Yard is a five-round arena game with breakable crates, chain reactions, upgrades, and freight crossings. It supports solo play against two CPUs and matches for 2–5 consoles. Redline Relay is an 18-stage solo platformer with jumping, sliding, grappling, checkpoints, and saved time medals.
 
 Both appear in TFT Arcade and Standard. Automated tests clear Redline Relay’s stages and simulate Fuse Yard wireless seats. Handheld playtesting and physical multiplayer testing for these additions remain pending. [v5.2.0 release](../CHANGELOG.md#v520) · [Fuse Yard](FUSE-YARD.md) · [Redline Relay](REDLINE-RELAY.md)
+
+### v5.3.0
+
+The TFT library keeps the v5.2 home layout and adds Pong in Arcade and Multiplayer. Tetris has a shortcut in System. Tools combines the built-in lighting controls with the ESP Lights remote, and the OLED display sends only the changed region. [v5.3.0 release notes](../CHANGELOG.md#v530) · [Pong controls](USER_GUIDE.md#two-console-pong)
 
 ## Hardware development through P7 R10
 

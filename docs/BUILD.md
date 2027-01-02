@@ -1,6 +1,6 @@
 # MiniConsole build and installation
 
-The [USB web installer](https://albash0.github.io/MiniConsole/) has OLED and original headered TFT firmware. P7 R10 uses the breakout source build below.
+The [USB web installer](https://albash0.github.io/MiniConsole/) has OLED and original headered TFT firmware. P7 R10 has a ZIP in the [v5.3.0 GitHub release](https://github.com/albash0/MiniConsole/releases/tag/v5.3.0) and a source build below.
 
 ## Prerequisites
 

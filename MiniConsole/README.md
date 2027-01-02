@@ -823,6 +823,6 @@ taps and separately checks A draws and tap/hold B behavior.
 
 ## ESP Lights remote
 
-Open **Tools → ESP Lights**. Use Up/Down to pick a row and Left/Right to change it. Use **A** to send the current zone settings. **B** returns to Tools. You can target receiver A, receiver L, or both, and zone 1, 2, 3, or all three. The app shows receiver A's telemetry when available. **Sent** means the console queued the command on the radio.
+Open **System → Tools → ESP Lights**. Use Up/Down to pick a row and Left/Right to change it. Use **A** to send the current zone settings. **B** returns to Tools. You can target receiver A, receiver L, or both, and zone 1, 2, 3, or all three. The app shows receiver A's telemetry when available. **Sent** means the console queued the command on the radio.
 
 The normal build speaks the existing ESP Lights unencrypted protocol on channel 1. For encrypted receivers, copy [EspLightsPeers.example.h](EspLightsPeers.example.h) to `EspLightsPeers.h` in the sketch, set the existing installation PMK, and set the receiver station MACs and unique per-pair LMKs. Register this console's station MAC and matching LMK in `CONTROLLER_PEERS` on each receiver. Build the firmware locally. The peer header is ignored by Git. An encrypted build uses encrypted unicast and requires matching receiver configuration.

@@ -68,7 +68,7 @@ constexpr int OLED_SDA = 9, OLED_SCL = 8;
 #else
 #define GAME_LOG(...) Serial.printf(__VA_ARGS__)
 #endif
-constexpr char FIRMWARE_VERSION[] = "v5.3.0-beta";
+constexpr char FIRMWARE_VERSION[] = "v5.3.0";
 enum SystemItem : uint8_t {
   SYSTEM_SETTINGS,
 #ifdef MINICONSOLE_TFT114

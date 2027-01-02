@@ -27,7 +27,10 @@ def package(version):
     out.joinpath("notes.md").write_text(section[1].strip() + "\n")
     sums = []
     app_capacity = 0x14A000
-    for name in NAMES:
+    names = NAMES
+    if (base / version / "tft-p7").is_dir():
+        names += ("tft-p7",)
+    for name in names:
         folder = base / version / name
         app = folder / "MiniConsole.ino.bin"
         image = app.read_bytes()
